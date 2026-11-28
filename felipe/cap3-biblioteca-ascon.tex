@@ -1,3 +1,7 @@
+\section{Biblioteca e testes da camada de segurança}
+\label{subsec:validacao-ascon}
+Esta seção trata do método da camada de segurança, da biblioteca adotada aos testes que a avaliam. Ela parte do padrão Ascon, apresentado na Seção~\ref{sec:criptografia_leve}, e dos tamanhos de mensagem do \textit{dataset} descrito na Subseção~\ref{subsec:ml-dataset}. Ela entrega a biblioteca criptográfica que a frente de infraestrutura integra ao enlace na bancada da Subseção~\ref{subsec:metodo_infra} e os procedimentos de teste cujos resultados estão na Seção~\ref{sec:resultados_ascon}.
+
 \subsection{Biblioteca Ascon}
 \label{subsec:biblioteca-ascon}
 Para a implementação das primitivas criptográficas no microcontrolador, optou-se pela utilização da biblioteca de código aberto \textit{ascon-suite}, mantida por \citeonline{weatherley2023ascon}. A escolha desta implementação, em vez do repositório de referência (\textit{ascon-c}), justifica-se por três fatores.
