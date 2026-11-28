@@ -19,20 +19,51 @@ Seção~\ref{subsec:ml-dataset} e os resultados da Seção~\ref{sec:resultados_m
 \subsection{Por que detectar desvios do RSSI}
 \label{subsec:ml-motivacao}
 
-A autenticação de um quadro, pelo código de integridade do LoRaWAN ou pela
-\textit{tag} do Ascon usada no protótipo da equipe, mostra que o remetente
-conhece a chave da sessão. Ela não mostra de onde o sinal partiu. Se a chave de
-um nó sensor for obtida por um atacante, os quadros que ele enviar serão
-aceitos como legítimos, e o conteúdo não permite distingui-los dos do nó
-verdadeiro. Esse é o caso de \textit{spoofing} que a criptografia não cobre.
+A camada de segurança do protótipo autentica cada quadro pela \textit{tag} do
+Ascon, e o \textit{gateway} descarta todo quadro com contador igual ou menor que
+o último aceito daquele nó sensor (Seção~\ref{subsec:asconsecure}). Isso mostra
+que o remetente conhece a chave e que o quadro é novo para aquele nó. Não
+mostra de onde o sinal partiu. Alguns ataques e intervenções na camada física
+produzem quadros que o Ascon e o \textit{gateway} aceitam, mas que não vêm do
+nó sensor na sua condição normal de operação.
 
-O que ainda diferencia o atacante é a camada física. Um transmissor em outra
-posição, ou com outra potência, chega ao \textit{gateway} com outro RSSI, e o
-\textit{gateway} já mede o RSSI de todo quadro, sem mudança no protocolo. Na
-literatura, desvios do RSSI fora da faixa esperada para o nó são tratados como
-indício de \textit{spoofing} \cite{pourghasem2025spoofing}, e desvios nos
-metadados de rádio, entre eles o RSSI, expõem o \textit{jamming} reativo
-\cite{ruotsalainen2022jamming}.
+O primeiro caso é o nó clonado. A chave fica em claro na memória não volátil do
+nó sensor, e o sigilo dela depende do controle físico do dispositivo
+(Quadro~\ref{qua:rastreabilidade_ascon}). Um atacante que captura o nó pode
+extrair a chave pela cópia do \textit{firmware} ou por ataques de canal lateral
+\cite{ruotsalainen2022review}. Com ela, um clone em outra posição envia quadros
+com \textit{tag} válida e contador maior que o último aceito, e o
+\textit{gateway} os recebe como legítimos.
+
+O segundo caso é o \textit{wormhole}. O atacante usa dois transceptores, um
+perto do nó sensor, que capta o quadro, e outro perto do \textit{gateway}, que o
+retransmite \cite{hessel2020chirpotle}. Para que só a cópia chegue, o quadro
+original é bloqueado por \textit{jamming} \cite{ruotsalainen2022review}. O
+conteúdo não muda, então a \textit{tag} confere, e o contador é novo para o
+\textit{gateway}. O que muda são os metadados do quadro, como o tempo, o SNR e o
+RSSI \cite{hessel2020chirpotle, ruotsalainen2022review}. \citeonline{hessel2020chirpotle}
+demonstraram na prática um ataque construído sobre o \textit{wormhole}, e os
+resultados mostram que ele consegue manipular os metadados dos quadros em redes
+LoRaWAN.
+
+O terceiro caso é a intervenção física no próprio nó sensor, como mudar a
+posição da placa ou mexer na antena. Nenhuma chave é necessária, porque o quadro
+é do próprio nó. A bancada da equipe registrou um caso assim, em que o RSSI
+passou de cerca de $-37$~dBm para a faixa de $-30$ a $-33$~dBm, com a transição
+no intervalo em que a placa do nó foi manipulada
+(Figura~\ref{fig:rssi_integracao}).
+
+Nos três casos o quadro é aceito pela criptografia e pelo \textit{gateway}, mas
+é uma anomalia. O que ainda o diferencia está nos metadados de recepção. Um
+transmissor em outra posição, ou com outra potência, chega ao \textit{gateway}
+com outro RSSI, e o \textit{gateway} já mede o RSSI de todo quadro, sem mudança
+no protocolo. Na literatura, desvios do RSSI fora da faixa esperada para o nó
+são tratados como indício de \textit{spoofing} \cite{pourghasem2025spoofing}, e
+desvios nos metadados de rádio, entre eles o RSSI, expõem o \textit{jamming}
+reativo \cite{ruotsalainen2022jamming}. Por isso esta frente estuda a detecção
+de anomalias nos metadados de recepção, para alertar sobre possíveis ataques e
+dar resiliência também à camada física. O escopo deste trabalho começa pelo
+RSSI.
 
 O RSSI, porém, também muda sem ataque, com o canal de frequência, a taxa de
 dados e o ambiente (Seção~\ref{subsec:ml-rssi}). Um desvio só tem significado
@@ -41,10 +72,18 @@ detecção deste trabalho prevê o RSSI de cada quadro e alarma quando o valor
 observado se afasta da previsão além de um limiar
 (Seção~\ref{subsec:ml-deteccao}). Prever, em vez de comparar com um valor
 fixo, acompanha as mudanças de nível que acontecem sem ataque, e não exige
-exemplos rotulados de ataque para o treino. Como a previsão usa só quadros
-passados, a decisão pode ser tomada no próprio \textit{gateway}, quando cada
-quadro chega \cite{blazquez2021review}, o que pede um modelo leve o bastante
-para um microcontrolador.
+exemplos rotulados de ataque para o treino.
+
+A hipótese desta frente é que um modelo de previsão básico e leve, como o ARIMA
+(Seção~\ref{subsec:ml-modelos}), basta para essa detecção e pode ser embarcado
+no próprio \textit{gateway} da equipe. Como a previsão usa só quadros passados,
+a decisão é tomada quando cada quadro chega \cite{blazquez2021review}, na
+primeira parte do sistema que recebe o sinal, sem esperar o envio ao
+\textit{backend}. Isso encurta o caminho até o alarme e integra a detecção à
+infraestrutura e à camada de segurança, desde que o modelo seja leve o bastante
+para um microcontrolador. Por esse motivo, esta frente prioriza um modelo que
+de fato rode no \textit{gateway}, em vez de modelos mais complexos avaliados
+apenas fora da bancada.
 
 \subsection{O RSSI como série temporal}
 \label{subsec:ml-rssi}
