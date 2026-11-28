@@ -1,5 +1,7 @@
 \section{Requisitos de Segurança do Sistema criptográfico}
 \label{sec:requisitos_seguranca}
+Esta seção especifica os requisitos da camada de segurança. Ela parte do padrão Ascon, apresentado na Seção~\ref{sec:criptografia_leve}, e do quadro definido pela infraestrutura na Seção~\ref{sec:requisitos_infra}, cujo \textit{payload} a camada protege, e entrega os requisitos verificados na Seção~\ref{sec:resultados_ascon}.
+
 \subsection{Segurança do Ascon-AEAD128 e da variante Ascon-128a}
 A camada criptográfica especificada nesta seção é adicional à proteção já oferecida pelo protocolo de comunicação. A especificação LoRaWAN~1.0.4 determina que o \textit{payload} de aplicação seja cifrado fim a fim entre o dispositivo e o \textit{Application Server}, mas registra que a proteção de integridade não é fim a fim. O \textit{Network Server} pode alterar o conteúdo cifrado em trânsito, ainda que sem conseguir lê-lo. Por esse motivo, a própria norma recomenda que aplicações que exijam confidencialidade e integridade fim a fim empreguem soluções de segurança adicionais \cite{lorawan104}. É essa lacuna de integridade que motiva a camada baseada em Ascon. Neste trabalho o receptor decifra no \textit{gateway} e a avaliação foi feita fora de uma rede LoRaWAN completa, de modo que a lacuna é a motivação do desenho, e não um resultado medido.
 
