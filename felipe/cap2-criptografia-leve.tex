@@ -1,4 +1,7 @@
 \section{Criptografia Leve (Lightweight Cryptography) e o Padrão Ascon}
+\label{sec:criptografia_leve}
+Esta seção trata da criptografia leve e do padrão Ascon, adotado neste trabalho para proteger o \textit{payload} de cada mensagem. Ela parte do quadro LoRa e da proteção nativa do LoRaWAN, apresentados na Subseção~\ref{subsec:camada_fisica_lora}, e entrega os conceitos de que partem a escolha da biblioteca (Subseção~\ref{subsec:biblioteca-ascon}) e os requisitos da camada de segurança (Seção~\ref{sec:requisitos_seguranca}).
+
 Em dispositivos IoT, onde o baixo consumo de energia é um requisito essencial para viabilizar operações em diversas áreas, as aplicações que lidam com dados sensíveis e exigem sigilo demandam a adoção de métodos criptográficos que sejam, simultaneamente, leves e seguros.
 
 O Instituto Nacional de Padrões e Tecnologia dos Estados Unidos (NIST), responsável pela padronização do \textit{Advanced Encryption Standard} (AES), conduziu também a padronização da criptografia leve (\textit{Lightweight Cryptography}) \cite{chen2022cornerstone}.
