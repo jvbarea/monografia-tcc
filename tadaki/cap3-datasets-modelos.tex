@@ -1,181 +1,188 @@
-\subsection{Materiais e bases de dados}
+\subsection{O \textit{dataset} Tour Perret e o levantamento}
 \label{subsec:ml-dataset}
 
-Esta parte do método trata do modelo de detecção. Ela parte do RSSI, o
-metadado de recepção definido na Seção~\ref{subsec:camada_fisica_lora}, e
-entrega o detector que o \textit{gateway} da Seção~\ref{sec:requisitos_infra}
-executa, descrito na Seção~\ref{subsec:ml-protocolo-borda}. O modelo é estimado
-com o \textit{dataset} Tour Perret,
-publicado pelo CampusIoT da Université Grenoble Alpes \cite{tourperret_dataset}.
-Ele reúne os eventos de cinco nós sensores instalados na Tour Perret, em
-Grenoble, recebidos de 25/06/2021 a 23/06/2023 por um servidor de rede
-ChirpStack v3, num total de 421.937 mensagens. O arquivo usado é o oficial,
-conferido pelo resumo SHA-256 publicado com ele. Cada evento de
-\textit{uplink} traz uma lista com uma entrada por \textit{gateway} que recebeu
-o quadro, com o RSSI medido naquele \textit{gateway} \cite{brocaarintegration}.
+Esta parte do método trata do modelo de detecção. Ela parte do indicador de
+intensidade do sinal recebido (RSSI, do inglês \textit{Received Signal Strength
+Indicator}), definido na Seção~\ref{subsec:camada_fisica_lora}, e entrega o
+detector que o \textit{gateway} da Seção~\ref{sec:requisitos_infra} executa,
+descrito na Seção~\ref{subsec:ml-protocolo-borda}. O modelo é estimado com o
+\textit{dataset} Tour Perret, publicado pelo CampusIoT da Université Grenoble
+Alpes \cite{tourperret_dataset}. Ele reúne 421.937 mensagens de cinco nós
+sensores instalados na Tour Perret, em Grenoble, recebidas de 25/06/2021 a
+23/06/2023 por um servidor de rede ChirpStack v3. O arquivo usado é o oficial,
+conferido pela contagem de mensagens da documentação.
+% FALTA FICHA: O arquivo usado é conferido pelo resumo SHA-256 publicado com ele (fonte provável: página do dataset na PerSCiDO; a D200 registra só o SHA-256 do nosso arquivo, não um resumo publicado)
 
-O \textit{dataset} vem de sensores em operação real e não tem rótulos de ataque.
-Por isso ele serve para aprender o comportamento esperado do RSSI, e a
-capacidade de detecção é medida com desvios sintéticos, como descrito na
-Seção~\ref{subsec:ml-protocolo-deteccao}.
+O \textit{dataset} vem de uma rede LoRaWAN em operação, organizada como na
+Figura~\ref{fig:ml-tourperret}. Os nós sensores ficam no topo da Tour Perret,
+uma torre de Grenoble, nos seus quatro lados, e também dentro dela
+\cite{tourperret_dataset}. Eles operam em classe A, com ativação OTAA e taxa de
+dados adaptativa ligada \cite{tourperret_dataset}. Cada quadro é recebido por
+\textit{gateways} internos e externos instalados na região de Grenoble, e não
+por um só receptor \cite{tourperret_dataset}. O servidor de rede espera um
+curto intervalo para juntar as recepções do mesmo quadro
+\cite{brocaarnsconfig} e emite um evento de \textit{uplink} com uma entrada
+por \textit{gateway} que recebeu o quadro \cite{brocaarintegration}. Cada
+entrada traz o RSSI e a relação sinal-ruído (SNR) medidos naquele
+\textit{gateway} \cite{brocaargw}. O arquivo guarda também os eventos de
+entrada na rede \cite{brocaarintegration} e a hora em que cada mensagem foi
+arquivada \cite{tourperret_dataset}. A localização dos \textit{gateways} foi
+anonimizada, com precisão de cerca de 0,61~km \cite{tourperret_dataset}, e por
+isso a posição de cada receptor não entra no estudo.
 
-\subsection{Limpeza e recorte da série}
+\begin{figure}[htb]
+	\centering
+	\caption{Arquitetura da rede que gerou o \textit{dataset} Tour Perret e as regras de limpeza ligadas a cada parte do arquivo}
+	\includegraphics[width=\textwidth]{tadaki/figuras/ml-tourperret.pdf}
+	\label{fig:ml-tourperret}
+	\legend{Fonte: elaborado pelos autores, com base na documentação do \textit{dataset} \cite{tourperret_dataset} e no código do ChirpStack v3 \cite{brocaarintegration}.}
+\end{figure}
+
+Essa arquitetura explica as regras de limpeza da Seção~\ref{subsec:ml-limpeza}.
+O arquivo mistura eventos de \textit{uplink} e de entrada na rede, e só os
+primeiros trazem medida de rádio (L1). A hora de recepção no \textit{gateway}
+só existe quando ele tem GPS \cite{brocaargw}, e por isso o tempo usado é o de
+arquivamento (L2). Um quadro traz várias recepções, e por isso quadros e
+recepções ficam em tabelas separadas (L3). O nó pode reenviar o quadro sem
+aumentar o contador \cite{lorawan103}, e por isso as cópias saem (L4). Como
+cada \textit{gateway} mede o seu próprio RSSI, a série usa um só
+\textit{gateway}.
+
+O \textit{dataset} serve a este trabalho porque registra, por dois anos, o RSSI
+de cada quadro de nós sensores fixos em operação real. Os campos da
+documentação não incluem rótulos de ataque. Por isso ele serve para aprender o
+comportamento esperado do RSSI, e a detecção é medida com desvios sintéticos
+(Seção~\ref{subsec:ml-protocolo-deteccao}).
+
+O levantamento lê a documentação oficial campo a campo, com o significado, a
+unidade e a origem de cada campo usado, e busca os trabalhos que já usaram o
+Tour Perret. O trabalho de \citeonline{sow2026} usa o mesmo \textit{dataset}
+e concentra a análise na temperatura e na umidade do \textit{payload}, sem
+tratar o RSSI. A comparação com os demais trabalhos está na
+Seção~\ref{subsec:ml-lacuna}.
+
+\subsection{Limpeza e recorte}
 \label{subsec:ml-limpeza}
 % sec:selecao_variaveis: rótulo citado pelas Seções 2.1 e 3.1 (barea); aqui se define que o modelo usa só o RSSI.
 \label{sec:selecao_variaveis}
 
-A limpeza segue regras numeradas, cada uma com a contagem de linhas depois de
-aplicada, como mostram a Tabela~\ref{tab:ml-limpeza} e a
-Figura~\ref{fig:ml-funil}. Os dados ficam em duas tabelas, uma de quadros e
-outra de recepções, segundo o princípio de uma linha por observação
-\cite{wickham2014tidy}. As regras têm quatro papéis diferentes. L1 e L4 removem
-registros que não são medidas novas. L2 e L3 só organizam os dados. L6 e L8 não
-removem dados inválidos. Elas fazem o recorte do estudo, escolhendo um nó
-sensor e um trecho contínuo. L7 e L9 apenas marcam quadros, sem remover nada, e
-L5 registra a decisão de não filtrar o RSSI.
+A limpeza segue as regras do Quadro~\ref{qua:ml-regras}, e a contagem de
+linhas de cada uma está na Seção~\ref{subsec:ml-res-serie-obtida}.
 
-\begin{table}[htb]
+\begin{quadro}[htb]
 	\centering
-	\caption{Regras de limpeza e recorte da série de RSSI}
-	\label{tab:ml-limpeza}
-	\begin{tabular}{llr}
+	\caption{Regras de limpeza e recorte}
+	\label{qua:ml-regras}
+	\small
+	\begin{tabular}{lp{5,6cm}p{6,2cm}}
 		\hline
-		\textbf{Regra} & \textbf{O que faz} & \textbf{Linhas depois} \\
+		\textbf{Regra} & \textbf{O que faz} & \textbf{Papel ou motivo} \\
 		\hline
-		L1 & Mantém só eventos de \textit{uplink} & 421.906 \\
-		L2 & Usa o instante de arquivamento como eixo de tempo & 421.906 \\
-		L3 & Separa quadros e recepções (recepções) & 3.559.119 \\
-		L4 & Remove retransmissões (quadros) & 398.699 \\
-		L5 & Não aplica limite físico ao RSSI & 398.699 \\
-		L6 & Seleciona o nó sensor \texttt{441a1ed9} & 193.442 \\
-		L7 & Marca trocas de taxa de dados e quedas do FCnt & 193.442 \\
-		L8 & Seleciona o maior trecho sem lacuna maior que 1~h & 58.540 \\
-		L9 & Marca os quadros sem RSSI no \textit{gateway} escolhido & 58.540 \\
+		L1 & Mantém só eventos de \textit{uplink} & Entrada na rede não traz medida nem contador de quadros (FCnt) \\
+		L2 & Usa o instante de arquivamento como tempo & Hora de recepção nem sempre existe \\
+		L3 & Separa quadros e recepções & Uma linha por observação \cite{wickham2014tidy} \\
+		L4 & Remove FCnt repetido em menos de 60~s & O FCnt não sobe no reenvio do quadro \cite{lorawan103} \\
+		L5 & Não filtra o RSSI & Um valor extremo pode ser informativo \cite{hyndman2021} \\
+		L6 & Seleciona o nó sensor \texttt{441a1ed9} & Recorte \\
+		L7 & Marca trocas de taxa de dados e quedas do FCnt & Contexto do rádio, sem remover quadros \\
+		L8 & Seleciona o maior trecho sem lacuna acima de 1~h & O modelo supõe quadros seguidos \\
+		L9 & Marca quadros sem RSSI no \textit{gateway} escolhido & Preenchidos na Seção~\ref{subsec:ml-preparacao} \\
 		\hline
 	\end{tabular}
 	\legend{Fonte: elaborado pelos autores.}
-\end{table}
+\end{quadro}
 
-\begin{figure}[htb]
-	\centering
-	\includegraphics[width=0.85\textwidth]{tadaki/figuras/ml-funil-limpeza.png}
-	\caption{Quantidade de linhas depois de cada etapa da limpeza e do recorte}
-	\label{fig:ml-funil}
-	\legend{Fonte: elaborado pelos autores.}
-\end{figure}
-
-A regra L4 trata como retransmissão o quadro do mesmo nó sensor com o mesmo
-FCnt do anterior, recebido em menos de 60~s, porque o FCnt não sobe quando o
-mesmo quadro é reenviado \cite{lorawan103}. No trecho usado, a janela de 60~s
-não muda nada, pois de 10~s a sem limite são sempre as mesmas 4
-retransmissões. A regra L5 deixa o RSSI sem filtro, porque no trecho usado ele
-fica entre $-120$ e $-90$~dBm e um valor extremo pode trazer informação sobre o
-processo \cite{hyndman2021}, que é justamente o que a detecção procura.
-
-O estudo usa só o RSSI, de um nó sensor e de um \textit{gateway}. Entre os cinco
-nós sensores, o \texttt{441a1ed9} tem ao mesmo tempo o maior número de quadros
-(193.442), a taxa de dados mais estável (99,99\% em DR5, com 13 trocas) e o
-maior trecho contínuo (58.540 quadros, contra no máximo 24.992 dos outros). O
-\textit{gateway} \texttt{17459c66} é o de maior cobertura desse nó sensor, com
-97,2\% dos quadros. O maior trecho sem intervalo acima de 3.600~s vai de
-16/11/2021 a 08/06/2022, em 203,7 dias, e é o mesmo para qualquer limite entre
-3.600 e 14.400~s.
+O estudo usa só o RSSI, de um nó sensor e de um \textit{gateway}. O nó
+\texttt{441a1ed9}, um Elsys EMS do lado NNW do topo da torre, reúne o maior número de quadros e o maior trecho contínuo,
+com 99,99\% dos quadros na mesma taxa de dados. Com a taxa de dados adaptativa
+(ADR, do inglês \textit{Adaptive Data Rate}), a taxa e a potência do nó podem
+mudar \cite{ttnadr}. O \textit{gateway} \texttt{17459c66} é o de maior
+cobertura desse nó no \textit{dataset} inteiro, e fixá-lo evita misturar o
+RSSI de receptores diferentes \cite{brocaarintegration}. O corte de lacuna de
+1~h é um valor escolhido, e com 2~h ou 4~h o maior trecho é o mesmo.
 
 \subsection{Preparação da série}
 \label{subsec:ml-preparacao}
 
-Depois da limpeza, quatro decisões transformam os quadros em uma série pronta
-para o modelo. A série começa no primeiro quadro com RSSI observado, porque
-antes dele não há valor anterior a repetir, o que descarta 4 quadros e deixa
-58.536. O quadro que o \textit{gateway} escolhido não recebeu, 2,8\% do
-trecho, recebe o último valor observado e fica marcado. Essa forma de
-preencher usa só o passado. Uma alternativa medida, deixar o vazio para o
-próprio modelo tratar, mudou o RMSE de validação do ARIMA por canal de
-1,136 para 1,135~dBm.
+Quatro decisões preparam a série. Ela começa no primeiro quadro com RSSI
+observado, porque antes dele não há valor a repetir. Cada quadro que o
+\textit{gateway} escolhido não recebeu fica marcado e repete o último valor
+observado, preenchimento que usa só o passado. O eixo é a ordem dos quadros, e não o
+relógio, porque o modelo supõe passos iguais e o nó sensor transmite a
+intervalos regulares. O erro é medido só nos quadros observados, porque num
+quadro preenchido o \textit{random walk} acerta por construção.
 
-O eixo da série é a ordem dos quadros, e não o relógio, porque o modelo supõe
-passos iguais. O nó sensor transmite a intervalos regulares. O intervalo entre
-quadros consecutivos tem mediana de 300,0~s e fica até 300,03~s em 99\% dos
-casos, e só 24 dos 58.535 intervalos passam de 600~s. A divisão é cronológica,
-como mostra a Tabela~\ref{tab:ml-divisao}.
+A divisão é cronológica, com 70\% dos quadros para treino, 15\% para validação
+e 15\% para teste (Seção~\ref{subsec:ml-avaliacao}). As proporções são
+escolha do trabalho, próximas do teste de cerca de 20\% \cite{hyndman2021} e da
+divisão de 80\% e 20\% usada na previsão do RSSI em LoRaWAN
+\cite{guerra2024forecasting}. O treino estima os coeficientes, a validação
+serve a todas as escolhas, como a ordem do modelo e o limiar, e o teste é
+usado uma única vez para cada configuração final. Os tamanhos e as datas das
+partes estão na Seção~\ref{subsec:ml-res-serie-obtida}.
 
-\begin{table}[htb]
-	\centering
-	\caption{Divisão da série em treino, validação e teste}
-	\label{tab:ml-divisao}
-	\begin{tabular}{lrlr}
-		\hline
-		\textbf{Parte} & \textbf{Quadros} & \textbf{Período (UTC)} & \textbf{Sem RSSI} \\
-		\hline
-		Treino (70\%) & 40.975 & 16/11/2021 a 08/04/2022 & 1.355 \\
-		Validação (15\%) & 8.780 & 08/04/2022 a 08/05/2022 & 121 \\
-		Teste (15\%) & 8.781 & 08/05/2022 a 08/06/2022 & 138 \\
-		\hline
-	\end{tabular}
-	\legend{Fonte: elaborado pelos autores.}
-\end{table}
-
-O treino estima os coeficientes do modelo. A validação serve a todas as
-escolhas, a ordem do modelo e o limiar do alarme. O teste é usado uma única vez
-para cada configuração final.
-
-\subsection{Protocolo de avaliação da previsão}
+\subsection{Protocolo da previsão}
 \label{subsec:ml-protocolo}
 
-Toda previsão é um passo à frente. Os coeficientes do ARIMA são estimados uma
-vez no treino e depois aplicados, fixos, ao resto da série
-\cite{statsmodelsapply}, de modo que cada quadro é previsto com os valores
-reais até o quadro anterior, como faria o \textit{gateway}. A diferenciação é
-decidida pelo teste KPSS no treino, a ordem é escolhida pelo RMSE na validação,
-e cada configuração final é avaliada uma única vez no teste.
+Toda previsão é um passo à frente, com três previsores. O primeiro é o \textit{random walk} da
+Equação~\ref{eq:ml-random-walk}. O segundo é o \textit{random
+walk} por canal, que repete o último valor do mesmo canal. Vencê-lo mostra que o modelo acrescenta algo além de separar os
+canais. O terceiro é o modelo autorregressivo integrado de médias móveis
+(ARIMA, do inglês \textit{AutoRegressive Integrated Moving Average}) da
+Equação~\ref{eq:ml-arima}, ajustado na série inteira e em cada canal.
 
-O erro é medido pelo RMSE e pelo MAE da Seção~\ref{subsec:ml-avaliacao} e
-também pela mediana do erro absoluto, que indica o erro típico de um quadro.
-As três medidas usam só os quadros com RSSI observado, porque num quadro
-preenchido o \textit{random walk} acerta por construção.
+Os coeficientes do ARIMA são estimados no treino e aplicados, fixos, ao resto da série \cite{statsmodelsapply}, e cada quadro é
+previsto com os valores reais até o anterior, como faria o \textit{gateway}. A
+diferenciação é decidida pelo teste de Kwiatkowski, Phillips, Schmidt e Shin (KPSS) no treino
+(Seção~\ref{subsec:ml-autocorrelacao}). A ordem e a forma do modelo são
+escolhidas na validação, e cada configuração final é avaliada uma vez no
+teste \cite{hyndman2021}. A implementação é conferida
+antes pela reprodução do tutorial de \citeonline{brownlee2023arima}, que avalia
+um ARIMA por previsão um passo à frente.
 
-O modelo é comparado com duas referências. A primeira é o \textit{random walk}
-da Equação~\ref{eq:ml-random-walk}. A segunda, mais exigente, é o
-\textit{random walk} por canal, que repete o último valor observado no mesmo
-canal de frequência. Ganhar desta segunda referência mostra que o modelo
-acrescenta algo além de separar os canais.
+O erro é medido pela raiz do erro quadrático médio (RMSE) e pelo erro absoluto
+médio (MAE) da Seção~\ref{subsec:ml-avaliacao} e pela mediana do erro
+absoluto, o erro típico de um quadro.
 
-A robustez dos resultados é verificada de quatro formas. O mesmo procedimento é
-repetido no \textit{gateway} \texttt{100210b9}. A ordem do modelo é variada um
-parâmetro de cada vez, para ver se o resultado depende de uma ordem
-específica. A execução completa, do \textit{dataset} bruto aos resultados, é
-refeita numa cópia isolada do projeto. Por fim, para medir quanto dado de
-treino basta, o ARIMA é estimado com treinos de 6~h a 142 dias, todos
-terminando no fim do treino e avaliados na mesma validação. Um tamanho basta
-quando o RMSE fica abaixo do \textit{random walk} por canal e no máximo 20\%
-acima do obtido com o treino inteiro.
+A robustez é verificada de quatro formas. O procedimento é repetido no
+\textit{gateway} \texttt{100210b9}, a ordem é variada um parâmetro de cada vez
+e a execução completa é refeita numa cópia isolada. Por fim, o ARIMA é estimado com treinos de 6~h ao
+treino inteiro, tirados de até oito períodos do treino para cada tamanho e
+avaliados na mesma validação. Pelo critério deste trabalho, um tamanho basta quando o RMSE
+fica abaixo do \textit{random walk} por canal e até 20\% acima do treino
+inteiro.
 
 \subsection{Protocolo da detecção}
 \label{subsec:ml-protocolo-deteccao}
 
 A detecção usa a regra da Equação~\ref{eq:ml-deteccao} sobre o erro do modelo
-final. Em cada canal, o limiar $\tau$ é o quantil de 99\% do erro absoluto na
-validação, o que fixa cerca de 1\% de alarmes falsos sem depender da suposição
-de normalidade \cite{hundman2018spacecraft}. O limiar nunca fica abaixo de
-1,5~dB, porque o \textit{gateway} informa o RSSI em valores inteiros de dB.
+final, com um limiar $\tau$ por canal fixado na validação. O limiar é o
+quantil de 99\% do erro absoluto do canal, que fixa cerca de 1\% de alarmes
+falsos sem supor normalidade \cite{hundman2018spacecraft}, com piso de
+1,5~dB, porque o RSSI é inteiro em dB. A alternativa, 2,58 desvios padrão do
+erro, só deixa fora 1\% dos erros se o erro for normal \cite{hyndman2021}.
+Por isso a normalidade do erro de validação é verificada, pela curtose e pela
+fração de erros acima de 2,58 desvios padrão, para justificar o quantil.
 
-Como o \textit{dataset} não tem ataques identificados, a detecção é medida com
-desvios sintéticos, somados a uma cópia do teste. Cada desvio é um degrau de
-$+\Delta$ ou $-\Delta$~dB, com $\Delta$ de 1 a 10~dB, em dois formatos, um de 12
-quadros, cerca de 1~h, e outro de um só quadro. O sentido positivo segue o
-efeito do \textit{jamming} reativo sobre o RSSI \cite{ruotsalainen2022jamming}.
-Cada combinação é aplicada em 300 posições sorteadas do teste, uma de cada vez,
-com semente fixa, e o valor alterado entra no histórico do modelo, como
-aconteceria na borda. As medidas são a taxa de alarmes falsos no teste sem
-desvio e a fração dos desvios com ao menos um alarme, com intervalo de
-confiança de 95\% pelo método de Wilson.
+A detecção é medida com desvios sintéticos de tamanho conhecido. Cada desvio é um degrau de $+\Delta$
+ou $-\Delta$, com $\Delta$ de 1, 2, 3, 5, 8 e 10~dB, que dura 12 quadros,
+cerca de 1~h, ou um só quadro. O sentido positivo segue o efeito do
+\textit{jamming} reativo sobre o RSSI \cite{ruotsalainen2022jamming}, e o
+negativo, a queda brusca do RSSI, também indício de \textit{jamming}
+\cite{pourghasem2025spoofing}. Cada combinação é aplicada a uma cópia do
+teste, um evento por vez, em 300 posições sorteadas com semente fixa. O
+valor alterado entra no histórico do modelo, como no \textit{gateway}, e os
+coeficientes e o limiar ficam congelados antes da injeção. Os valores de
+$\Delta$, as durações e o número de posições são escolhas do trabalho.
 
-Para saber quanto da detecção vem do modelo, o mesmo protocolo é aplicado a um
-detector mais simples, que usa como previsão o \textit{random walk} por canal.
-Como o RSSI é inteiro, o erro desse detector também é inteiro, e o limiar por
-quantil não consegue fixar o alarme falso em 1\%. Por isso ele é avaliado em
-duas versões. A primeira usa a mesma regra, o que dá menos alarmes falsos que o
-ARIMA, e a segunda usa o limiar um valor inteiro abaixo, o que dá mais.
+O mesmo protocolo é aplicado a um detector mais simples,
+com o \textit{random walk} por canal como previsão e a mesma regra de limiar.
+Como o erro dele é inteiro, o limiar anda em degraus, e ele é avaliado também com o limiar um degrau abaixo.
+
+As medidas são o alarme falso no teste sem desvio, a fração dos
+eventos com ao menos um alarme, com intervalo de confiança de 95\% pelo método
+de Wilson (Seção~\ref{subsec:ml-deteccao}), e a fração dos quadros do evento
+com alarme.
 
 \subsection{Execução do detector no microcontrolador}
 \label{subsec:ml-protocolo-borda}
@@ -189,14 +196,31 @@ coeficiente de média móvel estimado no treino de cada canal.
 	\label{eq:ml-borda}
 \end{equation}
 
-Por isso o detector não precisa de biblioteca de séries temporais. Para cada
-canal ele guarda $\alpha$, o limiar e a última previsão. Esses valores são
-exportados do Python para um arquivo de cabeçalho em C++, e o mesmo código é
-compilado para o computador e para a placa Heltec WiFi LoRa 32 V3, com ESP32-S3,
-usada pela frente de infraestrutura. A conferência compara, quadro a quadro,
-a previsão e o alarme do detector com os do Python, na série de teste e na mesma
-série com um desvio sintético de $+5$~dB por 12 quadros. No \textit{gateway} do
-protótipo, o detector roda depois do registro de cada quadro autenticado, sem
-alterar o dado registrado, e um botão da placa soma um desvio sintético ao RSSI
-que o detector recebe, para simular um ataque.
+Por isso o detector não precisa de biblioteca de séries temporais. A cada
+quadro ele faz uma subtração, uma multiplicação e uma soma, e compara o erro
+com o limiar do canal. Para cada canal ele guarda $\alpha$, o limiar e a última
+previsão. Esses valores são exportados do Python para um arquivo de cabeçalho
+em C++, compilado com o detector para a placa Heltec WiFi
+LoRa 32 V3, com ESP32-S3, da infraestrutura
+(Seção~\ref{subsec:metodo_infra}).
 
+% INICIO-CONDICIONAL-PLACA
+Na placa, a conferência compara,
+quadro a quadro, os alarmes do detector com os do Python, na série de teste sem
+desvio e com um desvio sintético. A comparação usa os alarmes, e não o RMSE,
+porque a pergunta é se a placa faz a mesma conta. Se coincidem em todos os
+quadros, os resultados do Python valem para a placa. O
+custo é medido pelo tempo médio de 10.000 quadros, em 5 repetições, e pela
+memória do estado do detector.
+
+Na bancada da equipe, um enlace LoRa ponto a ponto num só canal, em
+916,8~MHz, o detector roda no \textit{gateway} depois do registro de cada quadro
+autenticado, sem alterar o dado registrado. Como o canal e o nível do RSSI diferem
+dos do Tour Perret, o detector usa o mesmo método, recalibrado numa coleta de
+2~h com potência fixa. Na avaliação, o nó sensor alterna a potência pelo FCnt,
+com 120 quadros a 5~dBm e 12 a $-9$~dBm, em 10 ciclos. O quadro é de evento
+quando $\mathrm{FCnt} \bmod 132 \geq 120$, regra que serve de gabarito.
+O evento é uma mudança real no rádio, e não um ataque. As medidas são o desvio
+de RSSI provocado, em dB, os ciclos detectados, os alarmes falsos por hora e o
+tempo do detector no \textit{gateway}.
+% FIM-CONDICIONAL-PLACA

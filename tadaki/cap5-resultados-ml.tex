@@ -1,30 +1,92 @@
 \section{Resultados do modelo de detecção}
 \label{sec:resultados_ml}
 
-Esta seção apresenta os resultados do modelo de detecção, obtidos com o
+Os resultados do modelo de detecção foram obtidos com o
 protocolo das Seções~\ref{subsec:ml-protocolo} e
-\ref{subsec:ml-protocolo-deteccao}. Eles vêm do \textit{dataset} Tour Perret, e
-não das coletas da bancada da Seção~\ref{sec:resultados_infra}, porque essas
-coletas duram horas e o modelo precisou de 14 dias de treino
-(Seção~\ref{subsec:ml-res-treino}). O modelo final é o que o \textit{gateway} da
-bancada executa, na forma da Seção~\ref{subsec:ml-res-borda}. Os erros de
-previsão são em dB e foram calculados só nos quadros com RSSI observado.
+\ref{subsec:ml-protocolo-deteccao}. Eles vieram do \textit{dataset} Tour Perret, não
+das coletas da Seção~\ref{sec:resultados_infra}, porque elas
+duraram horas e o modelo precisou de 14 dias de treino. Os erros, em dB,
+contaram só os quadros com RSSI observado.
+
+\subsection{A série obtida}
+\label{subsec:ml-res-serie-obtida}
+
+As regras do Quadro~\ref{qua:ml-regras}, descritas na
+Seção~\ref{subsec:ml-limpeza}, deram as contagens da
+Tabela~\ref{tab:ml-limpeza} e da Figura~\ref{fig:ml-funil}.
+
+\begin{table}[htb]
+	\centering
+	\caption{Linhas depois de cada regra de limpeza e recorte}
+	\label{tab:ml-limpeza}
+	\begin{tabular}{llr}
+		\hline
+		\textbf{Regra} & \textbf{O que faz} & \textbf{Linhas depois} \\
+		\hline
+		L1 & Mantém só eventos de \textit{uplink} & 421.906 \\
+		L2 & Fixa o eixo de tempo & 421.906 \\
+		L3 & Separa quadros e recepções (recepções) & 3.559.119 \\
+		L4 & Remove retransmissões (quadros) & 398.699 \\
+		L5 & Não aplica limite físico ao RSSI & 398.699 \\
+		L6 & Seleciona o nó sensor \texttt{441a1ed9} & 193.442 \\
+		L7 & Marca trocas de taxa de dados e quedas do FCnt & 193.442 \\
+		L8 & Seleciona o maior trecho sem lacuna maior que 1~h & 58.540 \\
+		L9 & Marca os quadros sem RSSI no \textit{gateway} escolhido & 58.540 \\
+		\hline
+	\end{tabular}
+	\legend{Fonte: elaborado pelos autores.}
+\end{table}
+
+\begin{figure}[htb]
+	\centering
+	\caption{Linhas depois de cada etapa da limpeza}
+	\includegraphics[width=0.85\textwidth]{tadaki/figuras/ml-funil-limpeza.png}
+	\label{fig:ml-funil}
+	\legend{Fonte: elaborado pelos autores.}
+\end{figure}
+
+O recorte ficou com o nó sensor \texttt{441a1ed9}, recebido pelo
+\textit{gateway} \texttt{17459c66}, em 58.540 quadros seguidos, de 16/11/2021 a
+08/06/2022, ou 203,7 dias. Pela Seção~\ref{subsec:ml-preparacao}, a
+série começou no primeiro quadro com RSSI observado, o que descartou 4 quadros
+e deixou 58.536. A divisão cronológica ficou como na
+Tabela~\ref{tab:ml-divisao}. O intervalo entre quadros consecutivos teve
+mediana de 299,99~s, e só 24 dos 58.535 intervalos passaram de 600~s.
+
+\begin{table}[htb]
+	\centering
+	\caption{Divisão da série em treino, validação e teste}
+	\label{tab:ml-divisao}
+	\begin{tabular}{lrlr}
+		\hline
+		\textbf{Parte} & \textbf{Quadros} & \textbf{Período (UTC)} & \textbf{Sem RSSI} \\
+		\hline
+		Treino (70\%) & 40.975 & 16/11/2021 a 08/04/2022 & 1.355 \\
+		Validação (15\%) & 8.780 & 08/04/2022 a 08/05/2022 & 121 \\
+		Teste (15\%) & 8.781 & 08/05/2022 a 08/06/2022 & 138 \\
+		\hline
+	\end{tabular}
+	\legend{Fonte: elaborado pelos autores.}
+\end{table}
 
 \subsection{Comportamento da série}
 \label{subsec:ml-res-serie}
 
-A execução completa, do \textit{dataset} bruto aos resultados, foi refeita numa
-cópia isolada do projeto, e todos os números se repetiram. No treino, a ACF do
-nível do RSSI ficou perto de 0,8 em todas as defasagens até 40, sem cair, como
-mostra a Figura~\ref{fig:ml-acf-pacf}. O teste KPSS rejeitou a
-estacionariedade no nível, com estatística 9,342 e valor-p menor ou igual a
-0,01, e não a rejeitou depois de uma diferenciação, com estatística 0,028 e
-valor-p maior ou igual a 0,10. O modelo passou a usar $d = 1$.
+A preparação e a previsão, do \textit{dataset} bruto aos resultados, foram
+refeitas numa cópia isolada do projeto, e os números se repetiram. Os
+\textit{scripts} da divisão, do MAE, da detecção, da comparação e da exportação
+não entraram nessa reexecução. No treino, a ACF do
+nível do RSSI ficou alta em todas as defasagens até 40, sem cair, como mostra a
+Figura~\ref{fig:ml-acf-pacf}, com 0,835, 0,896 e 0,833 nas defasagens 7, 8 e 9.
+O teste KPSS rejeitou a estacionariedade no nível, com estatística 9,342 e
+valor-p menor ou igual a 0,01, e não a rejeitou depois de uma diferenciação,
+com estatística 0,028 e valor-p maior ou igual a 0,10. O modelo passou a usar
+$d = 1$.
 
 \begin{figure}[htb]
 	\centering
-	\includegraphics[width=0.95\textwidth]{tadaki/figuras/ml-acf-pacf.png}
 	\caption{ACF e PACF do RSSI no treino}
+	\includegraphics[width=0.95\textwidth]{tadaki/figuras/ml-acf-pacf.png}
 	\label{fig:ml-acf-pacf}
 	\legend{Fonte: elaborado pelos autores.}
 \end{figure}
@@ -32,10 +94,14 @@ valor-p maior ou igual a 0,10. O modelo passou a usar $d = 1$.
 \subsection{ARIMA na série inteira}
 \label{subsec:ml-res-inteira}
 
-Entre as ordens candidatas, o ARIMA$(1,1,2)$ teve o menor RMSE na validação. No
-teste, ele teve RMSE de 2,252, contra 2,874 do \textit{random walk}, ou seja,
-22\% menos erro. O erro de previsão, porém, continuou autocorrelacionado, com
-um pico na defasagem 8.
+Entre as ordens candidatas, o ARIMA$(1,1,2)$ teve o menor RMSE na validação,
+2,247~dB. No teste, ele teve RMSE de 2,252~dB, contra 2,874~dB do
+\textit{random walk}.
+% FALTA FICHA: "ou seja, 22% menos erro" (conta feita sobre a D213; fonte provável: resultados/03_arima.txt)
+O erro de previsão, porém, continuou autocorrelacionado. A ACF do erro, que
+compara cada erro com o de $k$ quadros antes (Seção~\ref{subsec:ml-autocorrelacao}),
+teve um pico na defasagem 8, isto é, entre um quadro e o oitavo anterior, onde
+valeu 0,427.
 
 \subsection{Origem do erro na defasagem 8}
 \label{subsec:ml-res-lag8}
@@ -43,15 +109,15 @@ um pico na defasagem 8.
 O pico na defasagem 8 veio da troca de canal. O nó sensor usou oito canais, de
 867,1 a 868,5~MHz, e o mesmo canal voltou 8 quadros depois em 49,4\% dos pares.
 Cada canal teve um nível médio de RSSI próprio, de $-105{,}6$ a
-$-101{,}3$~dBm no treino, como mostra a Figura~\ref{fig:ml-frequencias}. Na
-defasagem 8, a diferença quadrática média entre quadros do mesmo canal foi de
-1,47~dB, contra 3,08~dB entre quadros de canais diferentes. A causa física da
-diferença de nível entre canais não foi medida.
+$-101{,}3$~dBm na série, como mostra a Figura~\ref{fig:ml-frequencias}. Na
+defasagem 8, no treino, a diferença quadrática média entre quadros do mesmo
+canal foi de 1,47~dB, contra 3,08~dB entre quadros de canais diferentes. A
+causa física da diferença de nível entre canais não foi medida.
 
 \begin{figure}[htb]
 	\centering
-	\includegraphics[width=\textwidth]{tadaki/figuras/ml-frequencias.png}
 	\caption{RSSI por canal de frequência no treino, média mensal por canal e fração de pares no mesmo canal por defasagem}
+	\includegraphics[width=\textwidth]{tadaki/figuras/ml-frequencias.png}
 	\label{fig:ml-frequencias}
 	\legend{Fonte: elaborado pelos autores.}
 \end{figure}
@@ -59,15 +125,20 @@ diferença de nível entre canais não foi medida.
 \subsection{ARIMA por canal e modelo final}
 \label{subsec:ml-res-frequencia}
 
-Com um ARIMA por canal, o erro caiu para menos da metade nas três medidas,
-como mostra a Tabela~\ref{tab:ml-teste}. Variando a ordem um parâmetro de cada vez, o RMSE de
-validação ficou entre 1,133 e 1,139 para todo modelo com ao menos um termo de
-média móvel. Por isso o modelo final é o ARIMA$(0,1,1)$ por canal, que estima
-só um coeficiente e a variância do ruído em cada canal. Avaliado uma única vez
-no teste, ele teve RMSE de 1,091, praticamente o mesmo do ARIMA$(1,1,2)$ por
-canal. Repetido no \textit{gateway} \texttt{100210b9}, o ARIMA por canal também
-teve o menor erro, com RMSE de 1,018 contra 1,294 do \textit{random walk} por
-canal.
+Com um ARIMA por canal, o erro caiu nas três medidas, como mostra a
+Tabela~\ref{tab:ml-teste}. No ARIMA$(1,1,2)$ por canal, a ACF do erro na
+defasagem 8 caiu de 0,427 para 0,000, com três casas decimais. O pico da
+troca de canal sumiu.
+% FALTA FICHA: o Ljung-Box ainda rejeita ruído branco no erro por canal (p 0,0000 nos lags 8 e 24; resultados/04_arima_frequencia.txt, linha 32). Avaliar se entra no texto.
+Variando a ordem um parâmetro de cada vez, o RMSE de validação ficou entre
+1,133 e 1,139~dB para todo modelo com ao menos um termo de média móvel. Por
+isso o modelo final foi o ARIMA$(0,1,1)$ por canal, que estima só um
+coeficiente por canal.
+% FALTA FICHA: "e a variância do ruído" como segundo parâmetro estimado por canal (fonte provável: saída do statsmodels no notebook 04 ou em ferramentas/detectar_tour_perret.py)
+Avaliado uma única vez no teste, ele teve RMSE de 1,091~dB, quase igual ao do
+ARIMA$(1,1,2)$ por canal. No \textit{gateway} \texttt{100210b9}, ele ficou
+abaixo do \textit{random walk} por canal, com RMSE de 1,020~dB contra
+1,294~dB.
 
 \begin{table}[htb]
 	\centering
@@ -87,20 +158,17 @@ canal.
 	\legend{Fonte: elaborado pelos autores.}
 \end{table}
 
-A ordem dos métodos é a mesma pelo RMSE e pelo MAE, nos dois \textit{gateways}.
-O tamanho do ganho, porém, depende da medida. Sobre o \textit{random walk} por
-canal, o modelo final reduziu o RMSE em 17,3\%, o MAE em 9,8\% e a mediana do
-erro absoluto em 35,2\% no \textit{gateway} \texttt{17459c66}, e em 21,2\%,
-13,3\% e 36,6\% no \texttt{100210b9}. A diferença vem de o RSSI ser inteiro.
-O \textit{random walk} por canal repete um valor inteiro e acerta o valor
-exato em 37,5\% dos quadros do teste, enquanto o ARIMA prevê valores
-fracionários e nunca acerta exatamente, mas tem erro típico menor, 0,65 contra
-1,00~dB. A razão entre RMSE e MAE ficou entre 1,31 e 1,46 em todos os métodos,
-o que é coerente com a cauda pesada do erro descrita na
-Seção~\ref{subsec:ml-res-deteccao}. Na validação, o MAE escolheria a mesma
-ordem que o RMSE em três de quatro casos. No caso restante, o ARIMA por canal
-no \texttt{17459c66}, escolheria o próprio ARIMA$(0,1,1)$, empatado com o
-ARIMA$(1,1,2)$ em 0,855~dB.
+A ordem dos métodos foi a mesma pelo RMSE e pelo MAE, nos dois
+\textit{gateways}. O tamanho do ganho, porém, dependeu da medida. Sobre o
+\textit{random walk} por canal, o modelo final reduziu o RMSE em 17,3\%, o MAE
+em 9,8\% e a mediana do erro absoluto em 35,2\% no \texttt{17459c66}, e em
+21,2\%, 13,3\% e 36,6\% no \texttt{100210b9}. A diferença veio de o RSSI ser
+inteiro. O \textit{random walk} por canal repetia um valor inteiro e acertou o
+valor exato em 37,5\% dos quadros do teste, enquanto o ARIMA previu valores
+fracionários e nunca acertou exatamente, mas teve erro típico menor, 0,65
+contra 1,0~dB. A razão entre RMSE e MAE ficou entre 1,31 e 1,46 em todos os
+métodos, coerente com a cauda pesada do erro
+(Seção~\ref{subsec:ml-res-deteccao}).
 
 \subsection{Quantidade de dados de treino}
 \label{subsec:ml-res-treino}
@@ -108,34 +176,36 @@ ARIMA$(1,1,2)$ em 0,855~dB.
 Com o ARIMA$(0,1,1)$ por canal, a partir de 14 dias de treino, cerca de 500
 quadros por canal, o modelo atendeu ao critério da
 Seção~\ref{subsec:ml-protocolo} em todos os períodos avaliados. Com 1 dia
-atendeu em 62\% e com 7 dias em 88\%. O mesmo limite de 14 dias apareceu no
-\textit{gateway} \texttt{100210b9}.
+atendeu em 62\% e com 7 dias em 88\%. Com 14 dias, o RMSE mediano de validação
+foi de 1,138~dB, contra 1,137~dB do treino inteiro. O mesmo limite de 14 dias
+apareceu no \textit{gateway} \texttt{100210b9}. Isso respondeu quanto um nó na
+borda precisa coletar antes de prever, cerca de duas semanas de quadros do nó
+sensor estudado.
 
 \subsection{Detecção de desvios do RSSI}
 \label{subsec:ml-res-deteccao}
 
-O erro de previsão na validação teve cauda mais pesada que a normal, com
-curtose em excesso de 3,31. Com $c = 2{,}58$ da tabela normal, 1,47\% dos
-quadros teriam passado do limiar, contra os 0,99\% esperados. O limiar
+O erro de previsão na validação teve cauda mais pesada que a normal. Com o
+limiar de 2,58 desvios padrão, válido para erro normal
+(Seção~\ref{subsec:ml-deteccao}), 1,47\% dos quadros teriam passado do limiar,
+contra os 0,99\% esperados. A curtose em excesso, que vale 0 na distribuição
+normal, foi de 3,31. O limiar
 calibrado pelo quantil de 99\% ficou entre 2,4 e 4,1~dB nos oito canais, e o
 piso de 1,5~dB não foi acionado. A taxa de alarmes falsos foi de 1,03\% na
-validação e de 1,11\% no teste sem desvio, o que mostra que a calibração se
-manteve fora da amostra.
+validação e de 1,11\% no teste sem desvio, e a calibração se manteve fora
+da amostra.
 
 A Tabela~\ref{tab:ml-deteccao} mostra a fração dos desvios sintéticos com ao
-menos um alarme, em 300 posições do teste. Com essa taxa de alarmes falsos, um
-desvio de 12 quadros teria ao menos um alarme por acaso em cerca de 12,5\% das
-vezes. Desvios de 5~dB ou mais foram detectados em todas as posições quando
-duraram 12 quadros, e em 91\% a 92\% quando pontuais. Desvios de 3~dB foram
-detectados em 94\% a 99\% quando duraram 12 quadros, e em 42\% a 44\% quando
-pontuais. Desvios de 2~dB por 12 quadros foram detectados em 72\%, e desvios
-de 1~dB ficaram perto do acaso. Uma primeira execução, com 30 posições, deu a
-mesma ordem de grandeza, mas com incerteza bem maior. O desvio de $+2$~dB por
-12 quadros, por exemplo, foi detectado em 15 de 30.
+menos um alarme, com o intervalo de Wilson da Equação~\ref{eq:ml-wilson}. Por
+acaso, um desvio de 12 quadros teria ao menos um alarme em cerca de 12,5\% das
+vezes. Nos desvios de 12 quadros, foram detectados todos os de 5~dB ou mais,
+94\% a 99\% dos de 3~dB, 72\% dos de 2~dB e 24\% a 28\% dos de 1~dB, acima do
+acaso. Nos pontuais, foram detectados 91\% a 92\% dos de 5~dB, 42\% a 44\% dos
+de 3~dB e 2\% a 3\% dos de 1~dB.
 
 \begin{table}[htb]
 	\centering
-	\caption{Desvios sintéticos detectados pelo ARIMA$(0,1,1)$ por canal, em porcentagem das posições do teste, com o intervalo de confiança de 95\% entre parênteses}
+	\caption{Desvios sintéticos detectados pelo ARIMA$(0,1,1)$, em porcentagem das posições do teste, com o intervalo de confiança de 95\% entre parênteses}
 	\label{tab:ml-deteccao}
 	\small
 	\begin{tabular}{rcccc}
@@ -151,68 +221,84 @@ mesma ordem de grandeza, mas com incerteza bem maior. O desvio de $+2$~dB por
 		10 & 100 (99--100) & 100 (99--100) & 100 (99--100) & 100 (99--100) \\
 		\hline
 	\end{tabular}
-	\legend{Fonte: elaborado pelos autores. No desvio de 1 quadro, 2 das 300 posições caíram em quadros sem RSSI observado e não entram na conta.}
+	\legend{Fonte: elaborado pelos autores. No desvio de 1 quadro, a conta usou 298 das 300 posições.}
+	% FALTA FICHA: as 2 posições a menos no desvio de 1 quadro caíram em quadros sem RSSI observado (fonte provável: ferramentas/comparar_detectores.py)
 \end{table}
 
-\subsection{Comparação com um detector mais simples}
+\subsection{Comparação com o \textit{random walk} por canal}
 \label{subsec:ml-res-comparacao}
 
-Aplicado o mesmo protocolo ao \textit{random walk} por canal, a taxa de alarmes
-falsos no teste sem desvio foi de 0,79\% com a mesma regra e de 1,90\% com o
-limiar um valor inteiro abaixo, contra 1,11\% do ARIMA. A
-Figura~\ref{fig:ml-comparacao} mostra a fração de desvios detectados pelos
-três detectores, com subida e queda somadas.
+O detector mais simples usou como previsão o \textit{random walk} por canal,
+nas duas versões de limiar da
+Seção~\ref{subsec:ml-protocolo-deteccao}. A taxa de alarmes falsos no teste sem
+desvio foi de 0,79\% com a mesma regra e de 1,90\% com o limiar um degrau
+abaixo, contra 1,11\% do ARIMA. A Figura~\ref{fig:ml-comparacao}
+compara os três detectores.
 
 \begin{figure}[htb]
 	\centering
+	\caption{Desvios sintéticos detectados pelo ARIMA$(0,1,1)$ e pelo \textit{random walk} por canal, nas duas versões de limiar}
 	\includegraphics[width=\textwidth]{tadaki/figuras/ml-comparar-detectores.png}
-	\caption{Desvios sintéticos detectados pelo ARIMA$(0,1,1)$ por canal e pelo \textit{random walk} por canal nas duas versões de limiar, por tamanho do desvio}
 	\label{fig:ml-comparacao}
 	\legend{Fonte: elaborado pelos autores.}
 \end{figure}
 
-Com a mesma regra, o \textit{random walk} por canal detectou menos que o ARIMA
-nos desvios de 2 e 3~dB e nos de 1~dB por 12 quadros, por exemplo 31\% dos
-desvios de $+2$~dB por 12 quadros, contra 72\% do ARIMA. Nos desvios pontuais
-de 1~dB, os dois ficaram perto do acaso. Com o limiar mais baixo, ele se aproximou do
-ARIMA nos desvios de 12 quadros, 75\% contra 72\% em $+2$~dB, mas com quase o
-dobro de alarmes falsos. Nos desvios pontuais de 3 e 5~dB, o ARIMA detectou mais que as duas versões,
-por exemplo 91\% dos desvios de $+5$~dB, contra 59\% e 80\%. Num desvio
-persistente, o ARIMA continua alarmando. Com $+8$~dB por 12 quadros, ele alarmou
-em 92\% dos quadros do desvio, e o \textit{random walk} por canal em 57\% a
-59\%, porque este passa a prever o valor alterado já no quadro seguinte do
-mesmo canal. A comparação não foi feita com a mesma taxa de alarmes falsos, já
-que o ARIMA fica entre as duas versões do \textit{random walk}.
+Com a mesma regra, ele detectou menos que o ARIMA nos desvios de 1 a 3~dB por
+12 quadros, como 31\% dos de $+2$~dB, contra 72\%. De 5~dB em diante, os
+dois detectaram todos. Com o
+limiar mais baixo, chegou a 75\% nesse desvio, mas com quase o dobro de
+alarmes falsos. Nos desvios pontuais de 3 e 5~dB, o ARIMA detectou mais que as
+duas versões, 91\% dos de $+5$~dB, contra 59\% e 80\%. Com $+8$~dB
+por 12 quadros, o ARIMA alarmou em 92\% dos quadros do desvio, e o
+\textit{random walk} em 57\% a 59\%, porque este passou a prever o
+valor alterado no quadro seguinte do mesmo canal. A comparação não foi
+feita com a mesma taxa de alarmes falsos.
 
 \subsection{Forma do modelo para o microcontrolador}
 \label{subsec:ml-res-borda}
 
-Com os coeficientes fixos, a recursão da Equação~\ref{eq:ml-borda} reproduziu a
-previsão do ARIMA$(0,1,1)$ do \textit{statsmodels} em todos os 8.781 quadros do
-teste, com diferença máxima de $1{,}8 \times 10^{-9}$~dB. A conta simples é,
-portanto, o próprio modelo avaliado nesta seção, e não uma aproximação. Ela
-guarda três valores por canal, o coeficiente $\alpha$, o limiar e a última
-previsão.
+O \textit{script} de exportação estimou o ARIMA$(0,1,1)$ de cada canal e gravou
+num arquivo de cabeçalho em C++ o $\alpha$, o limiar e a previsão inicial de
+cada um dos oito canais. Com os coeficientes fixos, a recursão da
+Equação~\ref{eq:ml-borda} reproduziu a previsão do \textit{statsmodels} em
+todos os 8.781 quadros do teste, com diferença máxima de
+$1{,}76 \times 10^{-9}$~dB. A conta simples é, portanto, o próprio modelo
+avaliado nesta seção, e não uma aproximação.
+
+O detector ficou num segundo arquivo de cabeçalho, em C++ puro, sem biblioteca
+de séries temporais. A cada quadro, ele identificava o canal pela frequência,
+comparava o erro com o limiar do canal e atualizava a previsão. Por canal,
+usava três valores, o $\alpha$ e o limiar, fixos, e a última previsão, que
+mudava a cada quadro.
 
 \subsection{Requisitos atendidos}
 \label{subsec:ml-res-requisitos}
 
 O atendimento de cada requisito da Seção~\ref{sec:requisitos_ml} está resumido
-no Quadro~\ref{qua:rastreabilidade_ml}. Os requisitos RF-M1, RF-M2, RNF-M2 e
-RNF-M3 foram atendidos. O RF-M3 foi atendido com desvios sintéticos, e não com
+no Quadro~\ref{qua:rastreabilidade_ml}. Os requisitos RF-M1, RF-M2 e RNF-M2 foram
+atendidos. O RNF-M3 foi atendido em parte, porque a reexecução isolada cobriu a
+preparação e a previsão, e não a detecção nem a exportação. O RF-M3 foi atendido com desvios sintéticos, e não com
 ataques reais. O RNF-M1 foi medido só na validação.
 
 \subsection{Limitações do modelo de detecção}
 \label{subsec:ml-res-limitacoes}
 
-Os resultados valem para um nó sensor, dois \textit{gateways} e um trecho de
-203,7 dias. A magnitude que um ataque real provoca no RSSI não foi medida neste
+Os resultados foram obtidos com um nó sensor, dois \textit{gateways} e um
+trecho de 203,7 dias. A magnitude que um ataque real provoca no RSSI não foi medida neste
 \textit{dataset}. O nível do RSSI mudou em três degraus de cerca de 12~dB
-dentro do treino, e a validação e o teste não têm degrau. Separar por canal não
+dentro do treino, e a validação e o teste não tiveram degrau. Separar por canal não
 reduziu o erro em dois dos cinco nós sensores. A ideia de separar por canal
 surgiu depois da análise do erro do ARIMA na série inteira, que já tinha sido
 avaliado no teste. A comparação entre detectores não foi feita com a mesma taxa
-de alarmes falsos, e todos os desvios testados são sintéticos. O limite de 14
-dias não corresponde à partida a frio de um nó sensor novo. A execução do
-detector na placa, com o tempo por quadro e a conferência dos alarmes contra o
-Python, não foi medida.
+de alarmes falsos, e todos os desvios testados foram sintéticos. As 300
+posições dos desvios vieram do mesmo mês de teste e não eram totalmente
+independentes, então o intervalo de Wilson pode ter ficado um pouco estreito.
+Com um só \textit{gateway}, um impostor que ajustasse a potência de transmissão
+poderia igualar o RSSI esperado. O limite de 14 dias não correspondeu à partida
+a frio de um nó sensor novo. A execução do detector na placa, com o tempo por
+quadro, não foi medida, e o detector não foi integrado ao \textit{gateway} da
+equipe.
+
+% PARA A SEÇÃO DA BANCADA (quando existir resultado da placa): a observação que saiu da §2.3.1 em 28/11.
+% A bancada da equipe registrou o RSSI passando de cerca de -37 dBm para a faixa de -30 a -33 dBm, com a
+% transição no intervalo em que a placa do nó foi manipulada (Figura~\ref{fig:rssi_integracao}, Cap. 5 do João; ficha E263).

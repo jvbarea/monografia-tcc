@@ -1,38 +1,63 @@
 \section{Aprendizado de Máquina para Detecção de Anomalias}
 \label{sec:ml-conceitos}
 
-O uso de aprendizado de máquina é coerente com o estado da arte recente.
-Trabalhos como \cite{farhad2023} demonstram que o aprendizado de máquina em
-LoRaWAN vem sendo explorado para otimizar parâmetros de rede
-(\textit{spreading factor}, potência de transmissão) e classificar padrões
-de mobilidade. Embora parte significativa da literatura esteja concentrada em
-desempenho e eficiência, esse mesmo conjunto de atributos também é relevante
-para a detecção de anomalias, já que comportamentos suspeitos se refletem em
-mudanças desses padrões operacionais \cite{farhad2023, vangelista2023}.
-
-Esta seção trata dos conceitos de séries temporais e de detecção de anomalias
-usados pela frente de aprendizado de máquina. Eles sustentam o método da
-Seção~\ref{subsec:ml-dataset} e os resultados da Seção~\ref{sec:resultados_ml}.
+Esta seção trata da teoria da detecção de anomalias no RSSI. Ela parte dos
+metadados de recepção que o \textit{gateway} mede em cada quadro, descritos na
+Seção~\ref{subsec:camada_fisica_lora}, e da camada de segurança da
+Seção~\ref{sec:criptografia_leve}, que autentica o quadro mas não a origem do
+sinal. Ela entrega ao método da Seção~\ref{subsec:ml-dataset} o modelo
+autorregressivo integrado de médias móveis (ARIMA, \textit{AutoRegressive
+Integrated Moving Average}), as métricas de avaliação e a regra de detecção.
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
 \subsection{Por que detectar desvios do RSSI}
 \label{subsec:ml-motivacao}
 
-A autenticação de um quadro, pelo código de integridade do LoRaWAN ou pela
-\textit{tag} do Ascon usada no protótipo da equipe, mostra que o remetente
-conhece a chave da sessão. Ela não mostra de onde o sinal partiu. Se a chave de
-um nó sensor for obtida por um atacante, os quadros que ele enviar serão
-aceitos como legítimos, e o conteúdo não permite distingui-los dos do nó
-verdadeiro. Esse é o caso de \textit{spoofing} que a criptografia não cobre.
+A camada de segurança do protótipo autentica cada quadro pela \textit{tag} do
+Ascon, e o \textit{gateway} descarta todo quadro com contador igual ou menor que
+o último aceito daquele nó sensor, como exige o requisito RF-S9 da
+Seção~\ref{sec:requisitos_seguranca}. Isso mostra
+que o remetente conhece a chave e que o quadro é novo para aquele nó. Não
+mostra de onde o sinal partiu. Alguns ataques e intervenções na camada física
+produzem quadros que o Ascon e o \textit{gateway} aceitam, mas que não vêm do
+nó sensor na sua condição normal de operação.
 
-O que ainda diferencia o atacante é a camada física. Um transmissor em outra
-posição, ou com outra potência, chega ao \textit{gateway} com outro RSSI, e o
-\textit{gateway} já mede o RSSI de todo quadro, sem mudança no protocolo. Na
-literatura, desvios do RSSI fora da faixa esperada para o nó são tratados como
-indício de \textit{spoofing} \cite{pourghasem2025spoofing}, e desvios nos
-metadados de rádio, entre eles o RSSI, expõem o \textit{jamming} reativo
-\cite{ruotsalainen2022jamming}.
+O primeiro caso é o nó clonado. A chave fica em claro na memória não volátil do
+nó sensor, e o sigilo dela depende do controle físico do dispositivo
+(Quadro~\ref{qua:rastreabilidade_ascon}). Um atacante que captura o nó pode
+extrair a chave pela cópia do \textit{firmware} ou por ataques de canal lateral
+\cite{ruotsalainen2022review}. Com ela, um clone em outra posição envia quadros
+com \textit{tag} válida e contador maior que o último aceito, e o
+\textit{gateway} os recebe como legítimos.
+
+O segundo caso é o \textit{wormhole}. O atacante usa dois transceptores, um
+perto do nó sensor, que capta o quadro, e outro perto do \textit{gateway}, que o
+retransmite \cite{hessel2020chirpotle}. Para que só a cópia chegue, o quadro
+original é bloqueado por \textit{jamming} \cite{ruotsalainen2022review}. O
+conteúdo não muda, então a \textit{tag} confere, e o contador é novo para o
+\textit{gateway}. O que muda são os metadados do quadro, como o tempo, o SNR e o
+RSSI \cite{hessel2020chirpotle, ruotsalainen2022review}. \citeonline{hessel2020chirpotle}
+demonstraram na prática um ataque construído sobre o \textit{wormhole}, e os
+resultados mostram que ele consegue manipular os metadados dos quadros em redes
+LoRaWAN.
+
+O terceiro caso é a intervenção física no próprio nó sensor, como mudar a
+posição da placa ou mexer na antena. Nenhuma chave é necessária, porque o quadro
+é do próprio nó, e o conteúdo dele não muda. A intervenção só pode aparecer nos
+metadados de recepção.
+
+Nos três casos o quadro é aceito pela criptografia e pelo \textit{gateway}, mas
+é uma anomalia. O que ainda o diferencia está nos metadados de recepção. Um
+transmissor em outra posição, ou com outra potência, chega ao \textit{gateway}
+com outro RSSI, e o \textit{gateway} já mede o RSSI de todo quadro, sem mudança
+no protocolo. Na literatura, desvios do RSSI fora da faixa esperada para o nó
+são tratados como indício de \textit{spoofing} \cite{pourghasem2025spoofing}, e
+desvios nos metadados de rádio, entre eles o RSSI, expõem o \textit{jamming}
+reativo \cite{ruotsalainen2022jamming}. Por isso esta frente estuda a detecção
+de anomalias nos metadados de recepção, para alertar sobre possíveis ataques e
+dar resiliência também à camada física. O escopo deste trabalho começa pelo
+RSSI.
 
 O RSSI, porém, também muda sem ataque, com o canal de frequência, a taxa de
 dados e o ambiente (Seção~\ref{subsec:ml-rssi}). Um desvio só tem significado
@@ -41,57 +66,51 @@ detecção deste trabalho prevê o RSSI de cada quadro e alarma quando o valor
 observado se afasta da previsão além de um limiar
 (Seção~\ref{subsec:ml-deteccao}). Prever, em vez de comparar com um valor
 fixo, acompanha as mudanças de nível que acontecem sem ataque, e não exige
-exemplos rotulados de ataque para o treino. Como a previsão usa só quadros
-passados, a decisão pode ser tomada no próprio \textit{gateway}, quando cada
-quadro chega \cite{blazquez2021review}, o que pede um modelo leve o bastante
-para um microcontrolador.
+exemplos rotulados de ataque para o treino.
+
+A hipótese desta frente é que um modelo de previsão básico e leve, como o ARIMA
+(Seção~\ref{subsec:ml-modelos}), basta para essa detecção e pode ser embarcado
+no próprio \textit{gateway} da equipe. Como a previsão usa só quadros passados,
+a decisão é tomada quando cada quadro chega \cite{blazquez2021review}, na
+primeira parte do sistema que recebe o sinal, sem esperar o envio ao
+\textit{backend}. Isso encurta o caminho até o alarme e integra a detecção à
+infraestrutura e à camada de segurança, desde que o modelo seja leve o bastante
+para um microcontrolador. Por esse motivo, esta frente prioriza um modelo que
+de fato rode no \textit{gateway}.
 
 \subsection{O RSSI como série temporal}
 \label{subsec:ml-rssi}
 
-O RSSI é a potência com que o \textit{gateway} recebe um quadro, em dBm. O
-valor é negativo e é mais forte quanto mais perto de zero \cite{ttnrssi}. O nó
-sensor não escolhe o \textit{gateway}. Todos os \textit{gateways} ao alcance
-recebem o mesmo quadro, e cada um mede o seu próprio RSSI
-\cite{brocaarintegration}. Para formar uma série temporal é preciso, portanto,
-fixar um par de nó sensor e \textit{gateway}. Como o RSSI é medido no
-\textit{gateway}, ele fica fora da proteção dada pela cifragem do
-\textit{payload}.
+O RSSI, apresentado na Seção~\ref{subsec:camada_fisica_lora}, é medido em dBm
+e é mais forte quanto mais perto de zero \cite{ttnrssi}. Cada \textit{gateway}
+que recebe um quadro registra o seu próprio RSSI \cite{brocaarintegration}. A
+série temporal é, portanto, a de um par fixo de nó sensor e \textit{gateway},
+com um valor por quadro.
 
 O RSSI muda também sem ataque. O nó sensor troca de canal de frequência de
-forma pseudoaleatória a cada transmissão \cite{lorawan103}, e a taxa de dados
-adaptativa (ADR) pode mudar a taxa de dados e a potência de transmissão
-\cite{ttnadr}. Além disso, um contador de quadros (FCnt) repetido indica o
-mesmo quadro enviado de novo, e não uma medida nova \cite{lorawan103}.
-
-\subsection{Autocorrelação e estacionariedade}
-\label{subsec:ml-autocorrelacao}
-
-A função de autocorrelação (ACF) mede a relação linear entre a série e ela
-mesma deslocada de $k$ passos, chamados de defasagem. A função de
-autocorrelação parcial (PACF) mede a mesma relação depois de remover o efeito
-das defasagens intermediárias \cite{hyndman2021}.
-
-Uma série é estacionária quando as suas propriedades estatísticas não dependem
-do instante observado. A diferenciação, que troca cada valor pela diferença em
-relação ao anterior, remove mudanças de nível. No teste KPSS, a hipótese nula é
-que a série é estacionária, e um valor-p pequeno indica que é preciso
-diferenciar \cite{hyndman2021}.
+forma pseudoaleatória a cada transmissão \cite{lorawan103}, e o ADR pode mudar
+a taxa de dados e a potência de transmissão \cite{ttnadr}. O ambiente também
+pesa. Em oito nós LoRaWAN, a temperatura é o fator climático dominante sobre o
+RSSI \cite{guerra2024forecasting}.
 
 \subsection{Modelos de previsão}
 \label{subsec:ml-modelos}
 
-A referência mais simples é o \textit{random walk}, cuja previsão é a última
-observação \cite{hyndman2021}, como na Equação~\ref{eq:ml-random-walk}.
+A referência de comparação é o \textit{random walk}, cuja previsão é a última
+observação \cite{hyndman2021}, como na Equação~\ref{eq:ml-random-walk}. Ele não
+estima nenhum parâmetro, e um modelo de previsão só se justifica para a
+detecção se errar menos que ele.
 \begin{equation}
 	\hat{y}_t = y_{t-1}
 	\label{eq:ml-random-walk}
 \end{equation}
 
-O ARIMA$(p,d,q)$ combina $p$ termos autorregressivos, $d$ diferenciações e $q$
-termos de médias móveis dos erros anteriores \cite{box2015, hyndman2021}. Com o
-operador de atraso $B$, tal que $B y_t = y_{t-1}$, o modelo se escreve como na
-Equação~\ref{eq:ml-arima}, em que $\varepsilon_t$ é um ruído branco.
+O ARIMA$(p,d,q)$ combina $p$ termos autorregressivos, que usam os valores
+passados da própria série, $d$ diferenciações e $q$ termos de médias móveis,
+que usam os erros de previsão passados \cite{hyndman2021}. Com o operador de
+atraso $B$, tal que $B y_t = y_{t-1}$, o modelo se escreve como na
+Equação~\ref{eq:ml-arima}, em que $\varepsilon_t$ é um ruído branco
+\cite{hyndman2021}.
 \begin{equation}
 	\left(1 - \phi_1 B - \dots - \phi_p B^p\right)(1-B)^d y_t = c + \left(1 + \theta_1 B + \dots + \theta_q B^q\right)\varepsilon_t
 	\label{eq:ml-arima}
@@ -103,17 +122,43 @@ estimados uma vez e depois aplicados, fixos, a uma série mais longa
 \cite{statsmodelsapply}. Assim se obtém a previsão um passo à frente, em que
 cada valor é previsto com as observações reais até o instante anterior.
 
+A escolha de $p$, $d$ e $q$ usa as ferramentas da
+Seção~\ref{subsec:ml-autocorrelacao}.
+
+\subsection{Identificação da ordem do ARIMA}
+\label{subsec:ml-autocorrelacao}
+
+Uma série é estacionária quando as suas propriedades estatísticas não dependem
+do instante observado \cite{hyndman2021}. A diferenciação, que troca cada valor
+pela diferença em relação ao anterior, remove mudanças de nível
+\cite{hyndman2021}. O número de diferenciações é o $d$ do ARIMA. No teste KPSS
+(\textit{Kwiatkowski-Phillips-Schmidt-Shin}), a hipótese nula é que a série é
+estacionária, e um valor-p pequeno indica que é preciso diferenciar
+\cite{hyndman2021}.
+
+A função de autocorrelação (ACF, \textit{Autocorrelation Function}) mede a
+relação linear entre a série e ela mesma deslocada de $k$ passos, chamados de
+defasagem \cite{hyndman2021}. Numa série não estacionária, a ACF cai devagar
+\cite{hyndman2021}. A
+função de autocorrelação parcial (PACF, \textit{Partial Autocorrelation
+Function}) mede a mesma relação depois de remover o efeito das defasagens
+intermediárias. Na série já diferenciada, os padrões da ACF e da PACF sugerem
+um ARIMA$(p,d,0)$ ou um ARIMA$(0,d,q)$, e assim orientam $p$ e $q$
+\cite{hyndman2021}.
+
 \subsection{Avaliação da previsão}
 \label{subsec:ml-avaliacao}
 
 Os dados de treino estimam os parâmetros, e os de teste, que não entram no
-ajuste, medem a acurácia. Em séries temporais a divisão é cronológica, para que
-nenhuma informação futura entre no treino \cite{hyndman2021, bergmeir2012}.
-Entre treino e teste, um conjunto de validação serve para as escolhas, como a
-ordem do modelo, de modo que o teste seja usado só para a medida final.
+ajuste, medem a acurácia \cite{hyndman2021}. Em séries temporais, cada teste
+usa só observações anteriores a ele \cite{hyndman2021}. Por isso a divisão é
+cronológica, para que nenhuma informação futura entre no treino. Entre treino e
+teste, um conjunto de validação serve para as escolhas, como a ordem do modelo,
+e o teste fica só para a medida final.
 
 O erro de previsão é medido por duas métricas na unidade dos dados, a raiz do
-erro quadrático médio (RMSE) e o erro absoluto médio (MAE), definidas nas
+erro quadrático médio (RMSE, \textit{Root Mean Squared Error}) e o erro
+absoluto médio (MAE, \textit{Mean Absolute Error}), definidas nas
 Equações~\ref{eq:ml-rmse} e~\ref{eq:ml-mae} \cite{hyndman2021}.
 \begin{equation}
 	\mathrm{RMSE} = \sqrt{\frac{1}{N}\sum_{t=1}^{N}\left(y_t - \hat{y}_t\right)^2}
@@ -125,55 +170,84 @@ Equações~\ref{eq:ml-rmse} e~\ref{eq:ml-mae} \cite{hyndman2021}.
 \end{equation}
 O RMSE dá mais peso aos erros grandes, e o MAE pesa todos os erros igualmente.
 Um método que minimiza o MAE leva a previsões da mediana, e um que minimiza o
-RMSE, a previsões da média \cite{hyndman2021}. Uma diferença de ordem entre as
-duas métricas indica que a comparação depende do tamanho dos erros
-considerados.
+RMSE, a previsões da média \cite{hyndman2021}.
 
 \subsection{Detecção de anomalias por previsão}
 \label{subsec:ml-deteccao}
 
-Em operação real, dados rotulados que identifiquem quadros associados a
-ataques são raros, o que dificulta o uso de classificadores supervisionados.
-Por isso a detecção é tratada como um problema de previsão. Um modelo estima o
-valor esperado de cada observação a partir das anteriores, e o ponto é
-declarado anômalo quando a distância entre o valor observado $x_t$ e o valor
-esperado $\hat{x}_t$ passa de um limiar $\tau$ \cite{blazquez2021review,
-chalapathy2019}, como na Equação~\ref{eq:ml-deteccao}. Quando $\hat{x}_t$ vem
-só de observações passadas, a decisão é tomada sobre cada dado no momento em
-que ele chega, o que permite executá-la na borda da rede.
+A detecção por previsão não precisa de exemplos rotulados de ataque. Um modelo
+estima o valor esperado de cada observação a partir das anteriores, e o ponto é declarado anômalo quando a distância entre o
+valor observado $y_t$ e o valor esperado $\hat{y}_t$ passa de um limiar $\tau$
+\cite{blazquez2021review}, como na Equação~\ref{eq:ml-deteccao}. Quando
+$\hat{y}_t$ vem só de observações passadas, a decisão é tomada sobre cada dado
+no momento em que ele chega \cite{blazquez2021review}.
 \begin{equation}
-	\left| x_t - \hat{x}_t \right| > \tau
+	\left| y_t - \hat{y}_t \right| > \tau
 	\label{eq:ml-deteccao}
 \end{equation}
 
-Sob resíduos normais e sem correlação, $\tau$ pode ser $c$ vezes o desvio
-padrão dos resíduos, com $c = 2{,}58$ para 99\% \cite{hyndman2021}. Quando a
-suposição de normalidade falha, um limiar não paramétrico, tirado da própria
-distribuição dos erros, é uma alternativa \cite{hundman2018spacecraft}. Em
-LoRaWAN, o \textit{jamming} reativo aumenta o RSSI e é detectado comparando os
-metadados recebidos com os esperados para o nó sensor
-\cite{ruotsalainen2022jamming}, e desvios do RSSI fora da faixa esperada são
-tratados como indício de \textit{spoofing} \cite{pourghasem2025spoofing}.
+Na previsão um passo à frente, o desvio padrão da previsão é estimado pelo
+desvio padrão dos resíduos \cite{hyndman2021}. Sob resíduos normais e sem
+correlação, $\tau$ pode ser 2,58 vezes esse desvio padrão, para
+um intervalo que cobre 99\% dos erros \cite{hyndman2021}. O 1\% restante gera
+alarme falso. Supor erros gaussianos é comum, mas traz problemas quando a
+suposição não vale, e por isso \citeonline{hundman2018spacecraft} propõem um
+limiar não paramétrico, tirado dos próprios erros. O quantil de 99\% do erro
+absoluto deixa acima de si 1\% dos erros, qualquer que seja a
+distribuição.
 
-\subsection{Trabalhos relacionados e lacuna}
+A sensibilidade do detector é uma taxa de detecção, a proporção $\hat{p}$ de
+eventos detectados em $n$ tentativas, e a sua incerteza é dada por um intervalo
+de confiança. O intervalo padrão, de Wald, tem cobertura real ruim quando a
+proporção está perto de 0 ou de 1 \cite{brown2001binomial}.
+\citeonline{brown2001binomial} recomendam o intervalo de Wilson para $n$
+pequeno e o de Agresti e Coull para $n$ maior. O intervalo de Wilson é o
+intervalo de escore introduzido por \citeonline{wilson1927}. Com $z$ o quantil
+$1 - \alpha/2$ da normal padrão, em que $1 - \alpha$ é o nível de confiança, os seus limites são os da
+Equação~\ref{eq:ml-wilson} \cite{brown2001binomial}.
+\begin{equation}
+	\frac{\hat{p} + \frac{z^2}{2n}}{1 + \frac{z^2}{n}} \pm \frac{z}{1 + \frac{z^2}{n}}\sqrt{\frac{\hat{p}\left(1-\hat{p}\right)}{n} + \frac{z^2}{4n^2}}
+	\label{eq:ml-wilson}
+\end{equation}
+
+\subsection{Trabalhos relacionados e o que este trabalho acrescenta}
 \label{subsec:ml-lacuna}
 
 A literatura sobre o RSSI em redes LoRaWAN se divide em duas linhas que pouco se
-encontram. A primeira prevê o RSSI. \citeonline{guerra2024forecasting}
-compararam ARIMA, inteligência artificial e modelos híbridos em médias horárias
-de oito nós, e o ARIMA com a temperatura como variável externa foi a
-alternativa mais competitiva. \citeonline{fhima2026harbors} previram vários
-passos à frente o RSSI de nós móveis num porto, reajustando o modelo a cada
-ponto. Nenhum dos dois usa a previsão para detectar anomalias, nem trata o
-canal de frequência, que \citeonline{harinda2022multigateway} não viram afetar o
-RSSI em ambiente interno.
+encontram. A primeira prevê o RSSI, e a segunda detecta ataques pelos metadados
+de rádio. O Quadro~\ref{qua:ml-trabalhos} resume essas duas linhas, um
+trabalho sobre o \textit{dataset} usado aqui e um detector leve testado com
+outros rádios.
 
-A segunda linha detecta ataques pelos metadados de rádio.
-\citeonline{ruotsalainen2022jamming} compara os metadados recebidos com os
-esperados para o nó, e \citeonline{pourghasem2025spoofing} classificam quadros
-com modelos supervisionados, o que exige rótulos de ataque. Falta, entre as duas
-linhas, um modelo leve que forneça o valor esperado de cada quadro, com uma
-sensibilidade medida em dB e um alarme falso controlado, e que rode no próprio
-\textit{gateway}. Este trabalho ocupa essa lacuna com os metadados de rádio do
-\textit{dataset} Tour Perret \cite{tourperret_dataset} e com a execução do
-detector num microcontrolador ESP32.
+\begin{quadro}[!htbp]
+\centering
+\caption{Trabalhos relacionados à detecção de desvios do RSSI}
+\label{qua:ml-trabalhos}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2,6cm}>{\raggedright\arraybackslash}p{6,6cm}>{\raggedright\arraybackslash}p{5,0cm}}
+\hline
+\textbf{Trabalho} & \textbf{O que faz} & \textbf{O que não responde} \\
+\hline
+\citeonline{sow2026} & Audita os dados do \textit{dataset} Tour Perret e analisa a temperatura e a umidade do \textit{payload} & O RSSI, que não aparece na análise \\
+\citeonline{guerra2024forecasting} & Prevê o RSSI de oito nós. O ARIMA com a temperatura é mais competitivo que inteligência artificial e modelos híbridos & O RSSI de cada quadro, porque usa médias por hora \\
+\citeonline{fhima2026harbors} & Prevê o RSSI em três \textit{gateways} num porto. Uma rede neural recorrente bidirecional, com decomposição do sinal, tem RMSE 12,7\% menor que o do ARIMA & A previsão de um passo com coeficientes fixos, porque o ARIMA é reajustado a cada ponto e prevê 5 passos à frente \\
+\citeonline{ruotsalainen2022jamming} & Compara com uma tolerância a diferença entre os metadados recebidos, como o RSSI e o SNR, e os guardados para o nó, e distingue o \textit{jamming} reativo de uma colisão & Anomalias que não são \textit{jamming}, como o clone \\
+\citeonline{pourghasem2025spoofing} & Autentica o nó pela camada física e trata o RSSI fora da faixa esperada como indício de \textit{spoofing} & O valor esperado de cada quadro, porque compara o RSSI com uma faixa \\
+\citeonline{kidane2026outlier} & Propõe um detector leve que suaviza o RSSI por uma média móvel exponencial e testa a diferença absoluta entre o RSSI e a média do instante anterior, em quatro rádios de baixa potência. Aplica o detector às medidas coletadas & O LoRa, que não está entre os rádios \\
+\hline
+\end{tabular}
+\legend{Fonte: elaborado pelos autores}
+\end{quadro}
+
+Falta, entre as duas linhas, um modelo leve que forneça um valor esperado de
+cada quadro melhor que o último valor observado, com uma sensibilidade medida
+em dB e um alarme falso controlado, e que rode no próprio \textit{gateway}.
+% FALTA FICHA: Ruotsalainen (2022) descreve o método como leve, implementável direto no gateway e comparado com o último metadado guardado do nó (fonte provável: cópias de E250 "suitable for light-weight implementations" e E251 "directly at a LoRaWAN gateway", "the latest meta-data information of the device"; criar ficha e então citar no quadro)
+Este trabalho pergunta se um modelo leve
+prevê o RSSI de cada quadro melhor que o \textit{random walk}, quanto o canal
+de frequência pesa no erro que sobra, a partir de quantos dB um desvio é
+detectado com alarme falso controlado e se o detector se reduz a uma conta que
+cabe no microcontrolador do \textit{gateway}. Para isso, usa os metadados de
+rádio do \textit{dataset} Tour Perret \cite{tourperret_dataset}.
+% FALTA FICHA: o único uso do dataset Tour Perret encontrado na busca deste trabalho é o de Sow (2026), que não usa os metadados de rádio (fonte provável: LACUNAS_LITERATURA.md, busca de 20/11/2026; falta ficha da busca)
+As respostas estão na Seção~\ref{sec:resultados_ml}.

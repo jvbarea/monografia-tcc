@@ -1,33 +1,54 @@
 \subsection{Modelo de detecção}
+\label{subsec:ml-atividades}
 
-A frente de aprendizado de máquina seguiu um caminho deliberadamente simples,
-um passo de cada vez. Primeiro mostrou que o RSSI legítimo pode ser previsto
-melhor que pela regra mais simples possível, e só depois mediu a detecção. As
-atividades foram as seguintes, nesta ordem.
+A frente de aprendizado de máquina seguiu um caminho simples.
+Primeiro mostrou que o RSSI legítimo podia ser previsto melhor que pela regra
+mais simples possível, e só depois mediu a detecção, nesta ordem.
 
 \begin{itemize}
-    \item \textbf{Preparação da série.} limpeza do \textit{dataset} Tour Perret
-    com nove regras contadas e recorte de uma série de RSSI de um nó sensor num
-    \textit{gateway}, descritos na Seção~\ref{subsec:ml-limpeza}.
+    \item \textbf{Preparação da série.} Limpeza do \textit{dataset} Tour Perret
+    pelas regras do Quadro~\ref{qua:ml-regras} e recorte de uma série de RSSI de
+    um nó sensor num \textit{gateway} (Seções~\ref{subsec:ml-limpeza},
+    \ref{subsec:ml-preparacao} e \ref{subsec:ml-res-serie-obtida}).
 
-    \item \textbf{Análise da série.} ACF, PACF e teste KPSS no treino, para
-    decidir a diferenciação.
+    \item \textbf{Análise da série.} Função de autocorrelação (ACF), função de
+    autocorrelação parcial (PACF) e teste de Kwiatkowski, Phillips, Schmidt e
+    Shin (KPSS), para decidir a diferenciação
+    (Seção~\ref{subsec:ml-res-serie}).
 
-    \item \textbf{Previsão.} ARIMA na série inteira, comparado ao
-    \textit{random walk}, e depois um ARIMA por canal de frequência, com a
-    ordem variada um parâmetro de cada vez na validação, avaliados pelo RMSE,
-    pelo MAE e pela mediana do erro absoluto.
+    \item \textbf{Previsão.} Modelo autorregressivo integrado de médias móveis
+    (ARIMA) na série inteira, comparado ao \textit{random walk}, e depois um
+    ARIMA por canal, avaliados pela raiz do erro quadrático médio (RMSE), pelo erro
+    absoluto médio (MAE) e pela mediana do erro absoluto
+    (Seções~\ref{subsec:ml-protocolo} e \ref{subsec:ml-res-inteira} a
+    \ref{subsec:ml-res-frequencia}).
 
-    \item \textbf{Quantidade de dados.} treinos de 6~h a 142 dias, para medir
-    quanto um nó na borda precisa coletar antes de prever.
+    \item \textbf{Quantidade de dados.} Treinos de 6~h até o treino inteiro,
+    para medir quanto um nó na borda precisa coletar antes de prever
+    (Seção~\ref{subsec:ml-res-treino}).
+    % FALTA FICHA: o treino inteiro tem 142 dias (fonte provável: resultados/06_curva_treino.txt ou ferramentas/medir_divisao.py)
 
-    \item \textbf{Detecção.} limiar por canal calibrado na validação, desvios
-    sintéticos injetados em 300 posições do teste e comparação com um detector
-    mais simples, baseado no \textit{random walk} por canal.
+    \item \textbf{Detecção.} Limiar por canal calibrado na validação, desvios
+    sintéticos em 300 posições do teste e comparação com o \textit{random walk}
+    por canal (Seções~\ref{subsec:ml-protocolo-deteccao},
+    \ref{subsec:ml-res-deteccao} e \ref{subsec:ml-res-comparacao}).
 
-    \item \textbf{Reprodutibilidade.} cada número gravado por \textit{script} e
-    ligado ao arquivo de origem por resumo SHA-256, com reexecução completa numa
-    cópia isolada do projeto.
+    \item \textbf{Forma para o microcontrolador.} Exportação dos parâmetros
+    para o código do detector, com a conta da Equação~\ref{eq:ml-borda}
+    (Seção~\ref{subsec:ml-res-borda}).
+
+    \item \textbf{Reprodutibilidade.} Cada número gravado por \textit{script} e
+    ligado ao dado de origem por resumo SHA-256, com a preparação e a previsão
+    conferidas numa reexecução (Seção~\ref{subsec:ml-res-serie}).
 \end{itemize}
 
-Os resultados estão na Seção~\ref{sec:resultados_ml}.
+O limiar seguiu o protocolo da Seção~\ref{subsec:ml-protocolo-deteccao}. A
+verificação da normalidade confirmou o quantil de 99\%, porque o erro teve
+curtose em excesso e 2,58 desvios padrão dariam mais alarmes falsos que o
+nominal (Seção~\ref{subsec:ml-res-deteccao}).
+
+Uma escolha do método veio da própria execução. A separação por canal de
+frequência surgiu da análise do erro do ARIMA na série inteira, que já tinha
+sido avaliado no teste (Seção~\ref{subsec:ml-res-lag8}). O teste, portanto,
+pesou na forma do modelo, limitação registrada na
+Seção~\ref{subsec:ml-res-limitacoes}.
