@@ -204,7 +204,6 @@ em C++, compilado com o detector para a placa Heltec WiFi
 LoRa 32 V3, com ESP32-S3, da infraestrutura
 (Seção~\ref{subsec:metodo_infra}).
 
-% INICIO-CONDICIONAL-PLACA
 Na placa, a conferência compara,
 quadro a quadro, os alarmes do detector com os do Python, na série de teste sem
 desvio e com um desvio sintético. A comparação usa os alarmes, e não o RMSE,
@@ -213,6 +212,7 @@ quadros, os resultados do Python valem para a placa. O
 custo é medido pelo tempo médio de 10.000 quadros, em 5 repetições, e pela
 memória do estado do detector.
 
+% INICIO-CONDICIONAL-BANCADA
 Na bancada da equipe, um enlace LoRa ponto a ponto num só canal, em
 916,8~MHz, o detector roda no \textit{gateway} depois do registro de cada quadro
 autenticado, sem alterar o dado registrado. Como o canal e o nível do RSSI diferem
@@ -223,4 +223,4 @@ quando $\mathrm{FCnt} \bmod 132 \geq 120$, regra que serve de gabarito.
 O evento é uma mudança real no rádio, e não um ataque. As medidas são o desvio
 de RSSI provocado, em dB, os ciclos detectados, os alarmes falsos por hora e o
 tempo do detector no \textit{gateway}.
-% FIM-CONDICIONAL-PLACA
+% FIM-CONDICIONAL-BANCADA

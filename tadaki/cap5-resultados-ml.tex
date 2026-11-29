@@ -271,6 +271,25 @@ comparava o erro com o limiar do canal e atualizava a previsão. Por canal,
 usava três valores, o $\alpha$ e o limiar, fixos, e a última previsão, que
 mudava a cada quadro.
 
+\subsection{Execução na placa}
+\label{subsec:ml-res-placa}
+
+O detector da Seção~\ref{subsec:ml-res-borda} foi gravado numa placa com
+ESP32-S3 a 240~MHz, compilado para a Heltec WiFi LoRa 32 V3 da infraestrutura,
+e conferido pelo procedimento da Seção~\ref{subsec:ml-protocolo-borda}. A placa
+recebeu pelo cabo USB os 8.781 quadros da série de teste, um por vez, e
+devolveu a previsão e o alarme de cada um. Na série sem desvio, a placa e o
+Python deram 96 alarmes, nos mesmos quadros. Na série com um desvio sintético
+de $+5$~dB por 12 quadros, deram 108 alarmes, também nos mesmos quadros. A
+maior diferença de previsão foi de $1 \times 10^{-5}$~dB. Os resultados da
+Seção~\ref{subsec:ml-res-deteccao} valem, portanto, para a placa.
+
+Na mediana de cinco repetições de 10.000 quadros, a conta levou 0,361~$\mu$s
+por quadro. O estado do detector ocupou 48 bytes, e os parâmetros dos oito
+canais, 128 bytes. O \textit{firmware} só com o detector usou 6,6\% da RAM e
+8,8\% da memória \textit{flash} da placa. Nessa conferência o detector rodou
+sozinho, sem o rádio.
+
 \subsection{Requisitos atendidos}
 \label{subsec:ml-res-requisitos}
 
@@ -295,9 +314,8 @@ posições dos desvios vieram do mesmo mês de teste e não eram totalmente
 independentes, então o intervalo de Wilson pode ter ficado um pouco estreito.
 Com um só \textit{gateway}, um impostor que ajustasse a potência de transmissão
 poderia igualar o RSSI esperado. O limite de 14 dias não correspondeu à partida
-a frio de um nó sensor novo. A execução do detector na placa, com o tempo por
-quadro, não foi medida, e o detector não foi integrado ao \textit{gateway} da
-equipe.
+a frio de um nó sensor novo. Na placa, o detector foi medido sozinho,
+sem o rádio, e não foi integrado ao \textit{gateway} da equipe.
 
 % PARA A SEÇÃO DA BANCADA (quando existir resultado da placa): a observação que saiu da §2.3.1 em 28/11.
 % A bancada da equipe registrou o RSSI passando de cerca de -37 dBm para a faixa de -30 a -33 dBm, com a
