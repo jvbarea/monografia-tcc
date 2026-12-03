@@ -1,4 +1,4 @@
-\section{Criptografia Leve (Lightweight Cryptography) e o Padrão Ascon}
+\section{Criptografia Leve (\textit{Lightweight Cryptography}) e o Padrão Ascon}
 \label{sec:criptografia_leve}
 Esta seção trata da criptografia leve e do padrão Ascon, adotado neste trabalho para proteger o \textit{payload} de cada mensagem. Ela parte do quadro LoRa e da proteção nativa do LoRaWAN, apresentados na Subseção~\ref{subsec:camada_fisica_lora}, e entrega os conceitos de que partem a escolha da biblioteca (Subseção~\ref{subsec:biblioteca-ascon}) e os requisitos da camada de segurança (Seção~\ref{sec:requisitos_seguranca}).
 
@@ -74,6 +74,26 @@ O ChaCha20, por sua vez, é uma cifra de fluxo de alto desempenho, mais rápida 
 Para a análise comparativa de viabilidade, este trabalho também optou por não focar nos demais algoritmos finalistas do processo de padronização do NIST (como TinyJAMBU ou Xoodyak) \cite{nist_lwc_finalists}, uma vez que o próprio comitê apontou o Ascon como o mais maduro dos finalistas em termos de segurança e como a submissão com maior volume de análise independente, no relatório oficial NIST IR 8454 \cite{nistir8454}.
 
 Dessa forma, a comparação deste trabalho se concentra na questão prática entre o novo padrão em \textit{software} e o padrão legado em \textit{hardware}. Os testes comparam o Ascon com o AES-128-GCM (\textit{Galois/Counter Mode}), cujo bloco de cifra é executado no coprocessador de \textit{hardware} do microcontrolador, enquanto a autenticação (GHASH) permanece em \textit{software}. Essa abordagem permite avaliar se a migração para a criptografia leve em \textit{software} traz vantagens reais de consumo, memória e latência frente ao uso do acelerador de silício já embutido nas placas comerciais utilizadas em redes \textit{LoRaWAN}.
+
+O Quadro~\ref{qua:comparativo_algoritmos} resume as alternativas consideradas e o papel de cada uma neste trabalho.
+
+\begin{quadro}[!htbp]
+\centering
+\caption{Algoritmos considerados para a camada de segurança}
+\label{qua:comparativo_algoritmos}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.6cm}}
+\hline
+\textbf{Algoritmo} & \textbf{Tipo} & \textbf{Autentica sozinho} & \textbf{Padronização} & \textbf{Papel neste trabalho} \\
+\hline
+Speck \cite{beaulieu2013speck} & Cifra de bloco & Não, exige um autenticador à parte & Rejeitado pela ISO \cite{register2018nsa} & Fora, por não oferecer AEAD de forma nativa \\
+ChaCha20-Poly1305 \cite{nir2018rfc8439} & Cifra de fluxo com o autenticador Poly1305 & Sim & Especificado para os protocolos da IETF & Fora, porque as placas têm acelerador de AES e o algoritmo não faz parte da criptografia leve do NIST \\
+AES-128-GCM \cite{dworkin2007gcm} & Cifra de bloco em modo GCM, com autenticação por GHASH & Sim & Recomendação do NIST (SP 800-38D) & Referência da comparação, com a cifra no acelerador de \textit{hardware} e o GHASH em \textit{software} \\
+Ascon-128a \cite{ascon_v12_spec} & Cifra baseada em permutação & Sim & Variante finalista da família padronizada pelo NIST no SP 800-232 \cite{nist800232} & Objeto do estudo, em \textit{software} \\
+\hline
+\end{tabular}
+\legend{Fonte: elaborado pelos autores}
+\end{quadro}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

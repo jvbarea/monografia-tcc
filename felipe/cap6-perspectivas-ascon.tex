@@ -2,8 +2,7 @@ Na camada de segurança, três frentes ficam abertas. A primeira é a avaliaçã
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-\subsection{Segurança Física do ESP32}
-\label{subsec:seguranca_fisica}
+\label{sec:seguranca_fisica}
 A implementação Ascon-128a fornece confidencialidade e integridade para os dados em trânsito, mas a integridade do sistema como um todo depende do sigilo da chave criptográfica armazenada no nó sensor. Como dispositivos de borda (\textit{Edge}) operam em ambientes fisicamente hostis e não supervisionados, são alvos potenciais para ataques de extração de memória (\textit{Flash Dumping}).
 
 O escopo desta pesquisa concentrou-se na eficiência das primitivas criptográficas. Para uma implantação real, porém, a segurança em nível de \textit{hardware} é uma camada indispensável.
