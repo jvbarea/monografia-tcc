@@ -30,7 +30,7 @@ Por isso, a modelagem é realizada com base no comportamento esperado do disposi
 
 O padrão Ascon, por sua vez, foi selecionado para padronização ao final da competição de criptografia leve do NIST \cite{nistir8454}, tendo sido também a primeira escolha para criptografia leve no portfólio final da competição CAESAR \cite{caesar_submissions}. A relevância desse padrão se torna clara quando se analisa sua eficiência em software e hardware, particularmente em dispositivos restritos, reunindo confidencialidade, integridade e autenticidade em uma única operação (AEAD) e facilitando a proteção contra ataques de canal colateral \cite{ascon_official}.
 
-A avaliação dessas duas frentes exige dados de rede obtidos em condições controladas. Conjuntos de dados públicos registram a operação de redes reais, mas não permitem controlar as duas pontas do enlace nem reproduzir uma condição específica de operação. Por isso, o trabalho constrói também uma bancada própria de comunicação LoRa, sobre a qual a camada criptográfica e os modelos de detecção são avaliados.
+A avaliação dessas duas frentes exige dados de rede obtidos em condições controladas. Conjuntos de dados públicos registram a operação de redes reais, mas não permitem controlar as duas pontas do enlace nem reproduzir uma condição específica de operação. Por isso, o trabalho constrói também uma bancada própria de comunicação LoRa, sobre a qual a camada criptográfica e os modelos de detecção são avaliados. O código e os registros das coletas dessa bancada estão em repositório público (\url{https://github.com/jvbarea/tcc-lora-infra}).
 
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%

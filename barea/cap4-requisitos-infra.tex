@@ -9,14 +9,14 @@ A solução foi organizada em quatro blocos principais, que são nó sensor, \te
 
 A partir do \textit{gateway}, a comunicação passa a utilizar Wi-Fi e requisições HTTP, integrando a rede embarcada a uma API autenticada e a um mecanismo centralizado de persistência, implantados em infraestrutura local, na mesma rede do \textit{gateway}. Essa escolha mantém a coleta independente de conectividade externa e dispensa a negociação de certificados no dispositivo embarcado. A migração para infraestrutura em nuvem, com transporte cifrado, é tratada como extensão e discutida no Capítulo~\ref{cap:consideracoes}. A camada de aplicação permanece disponível de forma contínua para o recebimento dos dados encaminhados pelo \textit{gateway}, e o próprio \textit{gateway} mantém os quadros em memória quando a API está indisponível.
 
-Além dos dados de aplicação, como temperatura e luminosidade, a arquitetura prevê a persistência de metadados relevantes para o acompanhamento da comunicação, incluindo informações de origem, sequência, recepção e qualidade do enlace. Essa escolha atende aos requisitos RF-I5 e RF-I7 e contribui para a rastreabilidade da operação, conforme estabelecido em RNF-I6. Cada registro carrega ainda o identificador da sessão em que foi recebido e a indicação de ter sido entregue em tempo real ou reenviado após uma falha de conectividade (RF-I9 e RF-I10), de modo que uma queda da rede entre \textit{gateway} e \textit{backend} nunca se confunda com perda no enlace de rádio. A mesma base persistida prepara a infraestrutura para a incorporação de mecanismos de criptografia leve e de análise por aprendizado de máquina, em conformidade com RNF-I7 e RNF-I8.
+Além dos dados de aplicação, como temperatura e luminosidade, a arquitetura prevê a persistência de metadados relevantes para o acompanhamento da comunicação, incluindo informações de origem, sequência, recepção e qualidade do enlace. Essa escolha atende aos requisitos RF-I5 e RF-I7 e contribui para a rastreabilidade da operação, conforme estabelecido em RNF-I6. Cada registro carrega ainda o identificador da sessão em que foi recebido e a indicação de ter sido entregue em tempo real ou reenviado após uma falha de conectividade (RF-I9 e RF-I10), de modo que uma queda da rede entre \textit{gateway} e \textit{backend} nunca se confunda com perda no enlace de rádio. A mesma base persistida prepara a infraestrutura para a incorporação de mecanismos de criptografia leve e de detecção de anomalias, em conformidade com RNF-I7 e RNF-I8.
 
-A Figura~\ref{fig:arquitetura-especificada} apresenta a arquitetura técnica especificada para o sistema. A partir dessa organização, as subseções seguintes detalham os requisitos funcionais e não funcionais da infraestrutura proposta, que fundamentam e justificam as decisões arquiteturais adotadas.
+A Figura~\ref{fig:arquitetura-especificada} apresenta a arquitetura técnica especificada para o sistema. Além do caminho do dado, do nó sensor ao \textit{backend}, ela especifica as duas ligações do módulo de detecção com a infraestrutura. O módulo lê do \textit{backend}, pelas rotas de consulta da API, as séries de RSSI, SNR, contador de quadros e intervalo entre quadros, e devolve ao \textit{gateway} os parâmetros do detector, um coeficiente e um limiar por canal. O modelo é ajustado e avaliado com os arquivos de um \textit{dataset} público. As duas ligações com a infraestrutura estão especificadas e não foram integradas neste trabalho, como registra a Seção~\ref{sec:resultados_ml}. A partir dessa organização, as subseções seguintes detalham os requisitos funcionais e não funcionais da infraestrutura proposta, que fundamentam e justificam as decisões arquiteturais adotadas.
 
 \begin{figure}[htb]
-  \caption{\label{fig:arquitetura-especificada}Arquitetura especificada do sistema proposto.}
+  \caption{\label{fig:arquitetura-especificada}Arquitetura especificada do sistema}
   \begin{center}
-      \includegraphics[scale=0.5]{barea/figuras/arch_figure1.png}
+      \includegraphics[width=\textwidth]{barea/figuras/arquitetura_especificada.png}
   \end{center}
   \legend{Fonte: elaborado pelos autores.}
 
@@ -41,7 +41,7 @@ Os requisitos funcionais da infraestrutura proposta descrevem os comportamentos 
 
     \item[RF-I6.] A infraestrutura deve permitir armazenamento temporário das mensagens no \textit{gateway} em situações de indisponibilidade da conexão com o \textit{backend}, com possibilidade de reenvio posterior.
 
-    \item[RF-I7.] Os dados persistidos devem permanecer disponíveis para uso posterior pelas camadas de segurança e de análise por aprendizado de máquina.
+    \item[RF-I7.] Os dados persistidos devem permanecer disponíveis para uso posterior pelas camadas de segurança e de detecção de anomalias.
 
     \item[RF-I8.] O \textit{gateway} deve registrar cada quadro recebido em sua interface serial, em formato legível por máquina, independentemente do estado da conexão com o \textit{backend}, de modo que a coleta nunca dependa da rede.
 
@@ -76,7 +76,7 @@ Os requisitos não funcionais da infraestrutura proposta descrevem propriedades 
 
     \item[RNF-I7.] A arquitetura deve ser compatível com a incorporação posterior de mecanismos de criptografia leve sem exigir reformulação completa da infraestrutura de comunicação.
 
-    \item[RNF-I8.] A infraestrutura deve ser compatível com o uso posterior de técnicas de aprendizado de máquina aplicadas à análise do comportamento da rede e à detecção de anomalias.
+    \item[RNF-I8.] A infraestrutura deve ser compatível com o uso posterior de técnicas de previsão aplicadas à análise do comportamento da rede e à detecção de anomalias.
     
     \item[RNF-I9.] O quadro transmitido não deve exceder 51 bytes, limite do plano regional AU915 na taxa de dados mais lenta, de modo que possa ser transmitido em qualquer fator de espalhamento.
 

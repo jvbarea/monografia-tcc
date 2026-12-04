@@ -4,7 +4,19 @@ Esta seção trata do método da frente de infraestrutura, da definição da arq
 
 A definição da arquitetura do sistema foi conduzida a partir da combinação entre levantamento bibliográfico, análise técnica das tecnologias envolvidas e separação em módulos da solução proposta. O objetivo dessa etapa foi estruturar uma arquitetura coerente com o problema estudado, considerando as restrições típicas de sistemas embarcados, a necessidade de comunicação em campo e a integração posterior com mecanismos de segurança e análise.
 
-Como referência metodológica para essa definição, o trabalho adota princípios inspirados no modelo RM-ODP, utilizando diferentes pontos de vista para organizar a solução. Em termos funcionais, foram identificados os principais blocos responsáveis pela coleta, encaminhamento, recebimento e armazenamento das informações. Em termos de informação, foram considerados os dados de aplicação e os metadados necessários para rastreabilidade, segurança e análise posterior. Em termos de engenharia, foram observadas as separações entre o trecho embarcado da comunicação, o \textit{gateway} e a infraestrutura de \textit{backend}.
+Como referência metodológica para essa definição, o trabalho adota o Modelo de Referência para Processamento Distribuído Aberto (RM-ODP, \textit{Reference Model of Open Distributed Processing}), padronizado pela ISO \cite{iso10746_1}. O modelo parte da ideia de que um sistema distribuído é complexo demais para ser descrito de uma só vez e divide a sua especificação em cinco pontos de vista, cada um voltado a um conjunto de preocupações. O ponto de vista da empresa trata do propósito, do escopo e das políticas do sistema. O da informação trata dos dados e do seu significado. O da computação decompõe o sistema em funções que interagem por interfaces. O da engenharia trata dos mecanismos que sustentam a distribuição dessas funções. O da tecnologia trata da escolha das tecnologias que realizam o sistema.
+
+O trabalho não produz as especificações formais que a norma prevê para cada ponto de vista. Ele usa os cinco como roteiro, de modo que cada um responde por uma parte da definição, como resume a Figura~\ref{fig:rmodp_pontos_de_vista}. No ponto de vista da empresa estão os objetivos do Capítulo~\ref{cap:introducao} e os requisitos da Seção~\ref{sec:requisitos_infra}. No da informação estão o quadro transmitido e os doze campos do registro de recepção, que reúnem os dados de aplicação e os metadados necessários para rastreabilidade, segurança e análise posterior. No da computação estão os blocos responsáveis pela coleta, pelo encaminhamento, pelo recebimento e pelo armazenamento das informações, e a sequência de interações entre eles, mostrada na Figura~\ref{fig:infra_arch_1}. No da engenharia estão a separação entre o trecho embarcado da comunicação, o \textit{gateway} e a infraestrutura de \textit{backend}, e os mecanismos que ligam esses trechos, o enlace LoRa de um lado e a fila com reenvio por HTTP do outro. No da tecnologia estão as placas, o transceptor e as bibliotecas, tratados na Subseção~\ref{subsec:implementacao_infra}.
+
+\begin{figure}[htb]
+  \caption{\label{fig:rmodp_pontos_de_vista}Pontos de vista do RM-ODP e o que corresponde a cada um neste trabalho}
+  \begin{center}
+      \includegraphics[width=\textwidth]{barea/figuras/rmodp_pontos_de_vista.png}
+  \end{center}
+  \legend{Fonte: elaborado a partir de \cite{iso10746_1}.}
+\end{figure}
+
+A divisão por pontos de vista tem uma consequência prática. Uma decisão tomada em um deles pode mudar sem afetar os demais. A troca da cifra entre o AES-128-GCM e o Ascon-128a, por exemplo, altera a tecnologia e mantém o tamanho do quadro, os campos do registro e a sequência de interações.
 
 A partir dessa organização, a arquitetura foi estruturada de modo a separar claramente a comunicação em campo da camada de aplicação. Essa separação permite tratar, de forma independente, as restrições energéticas dos nós sensores, o papel intermediário do \textit{gateway} e as funções de autenticação, persistência e análise associadas ao \textit{backend}. Com isso, a definição arquitetural deixa de ser apenas uma escolha de componentes e passa a refletir a distribuição de responsabilidades entre as partes do sistema.
 
@@ -14,20 +26,20 @@ Por fim, a representação da interação entre os principais componentes foi or
 
 \subsection{Critérios adotados na decomposição arquitetural}
 
-A modularização da arquitetura foi orientada por três critérios principais. O primeiro foi a separação entre o trecho de comunicação em campo e a infraestrutura de aplicação, de modo a preservar as vantagens do uso de LoRa no nível embarcado e da comunicação baseada em rede IP no nível de \textit{backend}. O segundo foi a definição de responsabilidades distintas para coleta, encaminhamento, autenticação e persistência, evitando concentrar funções heterogêneas em um único componente. O terceiro foi a necessidade de manter a solução compatível com a incorporação posterior de mecanismos de criptografia leve e análise por aprendizado de máquina.
+A modularização da arquitetura foi orientada por três critérios principais. O primeiro foi a separação entre o trecho de comunicação em campo e a infraestrutura de aplicação, de modo a preservar as vantagens do uso de LoRa no nível embarcado e da comunicação baseada em rede IP no nível de \textit{backend}. O segundo foi a definição de responsabilidades distintas para coleta, encaminhamento, autenticação e persistência, evitando concentrar funções heterogêneas em um único componente. O terceiro foi a necessidade de manter a solução compatível com a incorporação posterior de mecanismos de criptografia leve e de detecção de anomalias.
 
 Esses critérios levaram à definição de uma arquitetura em blocos com papéis bem delimitados. No trecho embarcado, concentram-se as funções de aquisição e transmissão inicial dos dados. No ponto de transição, o \textit{gateway} atua como elemento de integração entre a rede de campo e a infraestrutura de aplicação. No \textit{backend}, concentram-se as funções de autenticação, persistência e preparação dos dados para uso posterior. Essa divisão favorece clareza arquitetural, reduz acoplamento entre responsabilidades e facilita a evolução incremental da solução.
 
 \subsection{Modelagem das interações e do fluxo de dados}
 
-Para explicitar a dinâmica de funcionamento da proposta, o fluxo principal de interação entre os componentes foi modelado em termos de sequência de eventos, como mostra a Figura~\ref{fig:infra_arch_1}. Essa modelagem considera a coleta dos dados no nó de campo, a transmissão pelo enlace LoRa ponto a ponto, a recepção e o enriquecimento da mensagem no \textit{gateway}, o encaminhamento ao \textit{backend} por Wi-Fi e HTTP, e o armazenamento final de dados e metadados na infraestrutura de persistência.
+Para explicitar a dinâmica de funcionamento, o fluxo principal de interação entre os componentes é modelado como uma sequência de eventos, mostrada na Figura~\ref{fig:infra_arch_1}, em que cada interação recebe um número. O nó sensor envia o quadro pelo enlace LoRa ponto a ponto (interação 1). O \textit{gateway} registra o instante e os metadados de recepção (2) e só então autentica o quadro, decifra o \textit{payload} e confere o contador (3). Em seguida envia os registros ao \textit{backend} por Wi-Fi e HTTP, em lotes (4). A API autentica o \textit{gateway} e valida os campos recebidos (5) e persiste os dados e os metadados (6). A interação 7, tracejada, é a disponibilização da base persistida ao módulo de detecção.
 
 A utilização de um diagrama de sequência nessa etapa é importante porque permite representar, de forma mais direta, a ordem das interações entre os componentes e os pontos em que ocorre o tratamento das mensagens. Com isso, o fluxo deixa de ser apenas uma descrição textual e passa a ser apresentado também como uma sequência organizada de ações entre entidades bem definidas.
 
 \begin{figure}[htb]
-  \caption{\label{fig:infra_arch_1}Diagrama de sequência UML do fluxo principal}
+  \caption{\label{fig:infra_arch_1}Diagrama de sequência do fluxo principal, com as interações numeradas}
   \begin{center}
-      \includegraphics[scale=0.05]{barea/figuras/arch-2-uml.png}
+      \includegraphics[width=\textwidth]{barea/figuras/sequencia_fluxo_principal.png}
   \end{center}
   \legend{Fonte: elaborado pelos autores.}
 
