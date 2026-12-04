@@ -1,0 +1,20 @@
+Na frente de previsão do RSSI, são de autoria da equipe as regras de limpeza e
+recorte do \textit{dataset} Tour Perret, do Quadro~\ref{qua:ml-regras}, com a
+contagem de linhas de cada regra, e a série de RSSI de um nó sensor num
+\textit{gateway} preparada a partir delas (Seções~\ref{subsec:ml-limpeza} e
+\ref{subsec:ml-preparacao}). São também da equipe os programas que ajustaram e
+avaliaram os previsores, o protocolo de desvios sintéticos da
+Seção~\ref{subsec:ml-protocolo-deteccao}, o \textit{script} que exporta os
+parâmetros do modelo para um arquivo de cabeçalho e o detector em C++ conferido
+na placa (Seções~\ref{subsec:ml-res-borda} e~\ref{subsec:ml-res-placa}). Não
+são de autoria da equipe o \textit{dataset} Tour Perret \cite{tourperret_dataset}
+e a biblioteca \textit{statsmodels}, que estimou os modelos.
+% FALTA: endereço do repositório desta frente. O C-Tadaki-S/TCC está privado;
+% só entra aqui se for aberto (decisão do Celso, revisão do Hayashi p. 113).
+
+Como resultado, o trabalho contribui com a previsão do RSSI de cada quadro de
+um nó sensor real, em que a separação por canal de frequência explicou a maior
+parte do erro, e com uma regra de detecção cujo limiar fixa cerca de 1\% de
+alarmes falsos e cuja sensibilidade foi medida pelo tamanho e pela duração do
+desvio. Contribui também com um detector que cabe no microcontrolador do
+\textit{gateway} e dá nele os mesmos alarmes do modelo avaliado.

@@ -1,4 +1,4 @@
-Na frente de aprendizado de máquina, a perspectiva de maior interesse imediato
+Na frente de previsão do RSSI, a perspectiva de maior interesse imediato
 é ligar a sensibilidade medida à magnitude que ataques reais provocam no RSSI.
 A detecção foi medida com desvios sintéticos, porque o \textit{dataset} Tour
 Perret não tem ataques identificados. Uma coleta com eventos provocados e
@@ -6,11 +6,18 @@ anotados no protótipo da equipe, como afastar o nó sensor ou mudar a potência
 de transmissão, daria os rótulos que faltam e permitiria verificar se os
 desvios produzidos ficam acima dos 5~dB que a regra detecta com segurança.
 
-Com o detector escrito para o microcontrolador do \textit{gateway}, o passo
-seguinte é conferir na placa que ele dá os mesmos alarmes do Python, medir o
-tempo por quadro e operá-lo continuamente no protótipo, aprendendo o nível do RSSI
-de cada sessão e registrando os alarmes junto com os eventos provocados. Por fim, o modelo pode ser estendido com a atualização dos
+Com o detector já conferido na placa (Seção~\ref{subsec:ml-res-placa}), o
+passo seguinte é operá-lo continuamente no protótipo, junto com o rádio,
+aprendendo o nível do RSSI de cada sessão e registrando os alarmes junto com os eventos provocados. Por fim, o modelo pode ser estendido com a atualização dos
 coeficientes por janela deslizante, para acompanhar mudanças graduais do
 enlace, com a partida a frio de um nó sensor novo e com a temperatura como
 variável externa, que foi a alternativa mais competitiva no estudo de
 \citeonline{guerra2024forecasting}.
+
+Outra extensão é comparar o ARIMA com redes neurais recorrentes no mesmo
+protocolo, com a mesma série, o limiar fixado na validação e os mesmos desvios
+sintéticos. No porto estudado por \citeonline{fhima2026harbors}, uma rede
+recorrente bidirecional previu o RSSI com erro menor que o do ARIMA, mas com o
+ARIMA reajustado a cada ponto e prevendo 5 passos à frente. A comparação diria
+se o ganho de previsão se repete com o RSSI de cada quadro e se ele compensa o
+custo de executar a rede no microcontrolador do \textit{gateway}.
