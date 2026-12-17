@@ -56,7 +56,9 @@ Diante desses requisitos, alguns deles possuem impacto prático reduzido no cont
 \subsubsection{Rastreabilidade}
 O Quadro~\ref{qua:rastreabilidade_ascon} relaciona cada requisito à seção do Capítulo~\ref{cap:desenvolvimento} que o verifica e à forma de verificação. Os requisitos RNF-S3 e RNF-S4 não têm verificação experimental, porque seus limites são inalcançáveis na operação prevista, como discutido acima. Os requisitos atendidos pela biblioteca \textit{AsconSecure}, do RF-S2 ao RF-S7, o RF-S9, o RNF-S1, o RNF-S2 e o RNF-S5, foram verificados por inspeção do código, e os demais por ensaio. A biblioteca encerra o uso da chave ao fim do contador de 32 bits, o que corresponde a menos de $2^{40}$ bytes processados com pacotes de até 220 bytes, 200 de \textit{payload} mais os 20 de contador e \textit{tag}, o tamanho máximo na configuração padrão da biblioteca, muito antes do limite de $2^{54}$.
 
-\begin{quadro}[htb]
+% quebra para o quadro ficar antes da Seção 4.3
+\newpage
+\begin{quadro}[!htb]
 \centering
 \caption{Rastreabilidade dos requisitos de segurança}
 \label{qua:rastreabilidade_ascon}

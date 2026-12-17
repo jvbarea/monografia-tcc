@@ -21,3 +21,20 @@ recorrente bidirecional previu o RSSI com erro menor que o do ARIMA, mas com o
 ARIMA reajustado a cada ponto e prevendo 5 passos à frente. A comparação diria
 se o ganho de previsão se repete com o RSSI de cada quadro e se ele compensa o
 custo de executar a rede no microcontrolador do \textit{gateway}.
+
+Três extensões tratam dos ataques que ficaram fora do alcance do modelo
+univariado (Seção~\ref{subsec:ml-res-cobertura}). Um modelo multivariado, com o
+SNR e o intervalo entre quadros ao lado do RSSI, observaria também o que o
+\textit{wormhole} altera sem mudar o RSSI. A recepção por mais de um
+\textit{gateway} dificultaria o ajuste de potência, porque o impostor teria de
+igualar ao mesmo tempo o RSSI esperado em cada um. Para a mudança gradual, a
+regra de alarme pode acumular o erro ao longo dos quadros, em vez de avaliar
+cada um isoladamente.
+
+A comparação com outras abordagens de detecção também fica aberta. No mesmo
+protocolo de desvios sintéticos, e com a mesma taxa de alarmes falsos, podem
+ser avaliadas a tolerância sobre os metadados guardados de cada nó
+\cite{ruotsalainen2022jamming}, a faixa esperada de RSSI
+\cite{pourghasem2025spoofing} e a média móvel exponencial
+\cite{kidane2026outlier}, que neste trabalho foram comparadas só pela
+literatura (Quadro~\ref{qua:ml-trabalhos}).

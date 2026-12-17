@@ -60,25 +60,31 @@ Entregues ao \textit{backend}: do registro serial & n.a. & 0 & 0 & 3.575 \\
 \legend{Fonte: elaborado pelos autores.}
 \end{table}
 
-\begin{figure}[htb]
-  \caption{\label{fig:cadencia_coletas}Intervalo entre quadros consecutivos nas duas coletas}
+\begin{figure}[!htb]
+  \caption{\label{fig:cadencia_coletas}Intervalo entre quadros consecutivos nas duas primeiras coletas}
   \begin{center}
       \includegraphics[width=\textwidth]{barea/figuras/cadencia_coletas.png}
   \end{center}
   \legend{Fonte: elaborado pelos autores. A faixa sombreada indica $\pm 5$ ms em torno do período. A linha tracejada marca o reinício do nó.}
 \end{figure}
 
-A Figura~\ref{fig:cadencia_coletas} mostra o intervalo entre quadros consecutivos nas duas primeiras coletas, e a Figura~\ref{fig:coleta_noturna}, o intervalo, o RSSI e o tempo de decifragem ao longo da coleta noturna. Em nenhuma das quatro coletas houve perda de rádio, e a cadência ficou dentro de $\pm 5$~ms do período em todos os quadros. O desvio padrão de 1,56~ms em 24 de setembro tem causa identificada, a gravação do contador na memória não volátil, feita pelo nó a cada 32 quadros. Os 13 intervalos de 5.004~ms daquela coleta caem todos em contadores múltiplos de 32, e os 12 de 4.996~ms, no quadro seguinte. A gravação atrasa um quadro em 4~ms e o agendamento em tempo absoluto recupera o atraso no próximo. Na camada Ascon o nó cifra o quadro seguinte logo depois de transmitir, fora do instante de envio, e o desvio caiu para 0,31~ms no trecho da coleta noturna com o \textit{backend} ao vivo. Restou um degrau de 2~ms, para mais ou para menos, concentrado em contadores múltiplos de 32 (40 dos 84 intervalos diferentes de 5.000~ms desse trecho), compatível com a reserva de contadores que a biblioteca faz na memória não volátil, hipótese que não foi confirmada.
-
-\begin{figure}[htb]
+\begin{figure}[!htb]
   \caption{\label{fig:coleta_noturna}Intervalo entre quadros, RSSI e tempo de decifragem na coleta noturna de 12 a 13 de outubro}
   \begin{center}
-      \includegraphics[width=\textwidth]{barea/figuras/coleta_noturna.png}
+      \includegraphics[width=0.92\textwidth]{barea/figuras/coleta_noturna.png}
   \end{center}
   \legend{Fonte: elaborado pelos autores. A linha tracejada marca a queda do Wi-Fi às 03h08; a área sombreada, os quadros recuperados do registro serial. A faixa verde do painel superior indica $\pm 5$ ms em torno do período.}
 \end{figure}
 
+A Figura~\ref{fig:cadencia_coletas} mostra o intervalo entre quadros consecutivos nas duas primeiras coletas, e a Figura~\ref{fig:coleta_noturna}, o intervalo, o RSSI e o tempo de decifragem ao longo da coleta noturna. Em nenhuma das quatro coletas houve perda de rádio, e a cadência ficou dentro de $\pm 5$~ms do período em todos os quadros. O desvio padrão de 1,56~ms em 24 de setembro tem causa identificada, a gravação do contador na memória não volátil, feita pelo nó a cada 32 quadros. Os 13 intervalos de 5.004~ms daquela coleta caem todos em contadores múltiplos de 32, e os 12 de 4.996~ms, no quadro seguinte. A gravação atrasa um quadro em 4~ms e o agendamento em tempo absoluto recupera o atraso no próximo. Na camada Ascon o nó cifra o quadro seguinte logo depois de transmitir, fora do instante de envio, e o desvio caiu para 0,31~ms no trecho da coleta noturna com o \textit{backend} ao vivo. Restou um degrau de 2~ms, para mais ou para menos, concentrado em contadores múltiplos de 32 (40 dos 84 intervalos diferentes de 5.000~ms desse trecho), compatível com a reserva de contadores que a biblioteca faz na memória não volátil, hipótese que não foi confirmada.
+
 Depois da queda do Wi-Fi, o intervalo medido passou a alternar entre 4.999 e 5.001~ms, sem nenhum valor em 5.000, exatamente como na coleta de 23 de agosto, em que o \textit{gateway} também operava sem a tarefa de rede. O nó não mudou nada entre os dois trechos, o que indica que a alternância é um efeito da marcação de tempo no \textit{gateway}, com resolução de 1~ms, e não da transmissão. O estado da tarefa de rede desloca o instante em que o quadro recebido é carimbado. A cadência do nó é, portanto, pelo menos tão regular quanto a resolução da medida, e o desvio padrão de 0,80~ms da coleta inteira mistura esses dois regimes de medição.
+
+\subsection{Discussão}
+
+\textbf{Reinício do nó e perda de rádio.} Na coleta de 24 de setembro, o contador saltou de 126 para 160 com intervalo de 14,7~s entre os dois quadros. Uma contagem simples registraria 33 quadros perdidos, ou 3,7\% de perda. A perda real de 33 quadros teria produzido um intervalo de cerca de 170~s. O intervalo observado e o fato de 160 ser múltiplo de 32 identificam um reinício do nó. A regra que separa os dois casos foi incorporada à API e à ferramenta de análise depois desse achado, e é o motivo de a Tabela~\ref{tab:coletas} distinguir ``pulados'' de ``perdidos''. Para a frente de detecção de anomalias, a distinção importa. Um reinício é um evento do dispositivo, uma perda é um evento do enlace, e um detector treinado sem essa separação aprenderia a confundir os dois. Nas duas coletas com Ascon não houve reinício nem perda. Na noturna, os 6.007 contadores, de 1.189 a 7.195, chegaram em sequência.
+
+\textbf{Mudança de regime no RSSI.} A Figura~\ref{fig:rssi_integracao} mostra o RSSI em torno de $-37$~dBm nos primeiros vinte minutos e entre $-30$ e $-33$~dBm a partir do trigésimo quarto, com uma transição no intervalo em que a placa do nó foi manipulada. Não é um fenômeno de rede, é a posição da antena. O episódio ilustra o que os modelos precisam distinguir. Uma mudança de regime causada por intervenção física produz uma série que um detector de anomalias pode marcar, e só o contexto operacional permite rotulá-la corretamente.
 
 \begin{figure}[htb]
   \caption{\label{fig:rssi_integracao}RSSI por quadro na coleta de 24 de setembro}
@@ -88,11 +94,7 @@ Depois da queda do Wi-Fi, o intervalo medido passou a alternar entre 4.999 e 5.0
   \legend{Fonte: elaborado pelos autores. A área sombreada indica o período em que a placa do nó foi manipulada.}
 \end{figure}
 
-\subsection{Discussão}
-
-\textbf{Reinício do nó e perda de rádio.} Na coleta de 24 de setembro, o contador saltou de 126 para 160 com intervalo de 14,7~s entre os dois quadros. Uma contagem simples registraria 33 quadros perdidos, ou 3,7\% de perda. A perda real de 33 quadros teria produzido um intervalo de cerca de 170~s. O intervalo observado e o fato de 160 ser múltiplo de 32 identificam um reinício do nó. A regra que separa os dois casos foi incorporada à API e à ferramenta de análise depois desse achado, e é o motivo de a Tabela~\ref{tab:coletas} distinguir ``pulados'' de ``perdidos''. Para a frente de detecção de anomalias, a distinção importa. Um reinício é um evento do dispositivo, uma perda é um evento do enlace, e um detector treinado sem essa separação aprenderia a confundir os dois. Nas duas coletas com Ascon não houve reinício nem perda. Na noturna, os 6.007 contadores, de 1.189 a 7.195, chegaram em sequência.
-
-\textbf{Mudança de regime no RSSI.} A Figura~\ref{fig:rssi_integracao} mostra o RSSI em torno de $-37$~dBm nos primeiros vinte minutos e entre $-30$ e $-33$~dBm a partir do trigésimo quarto, com uma transição no intervalo em que a placa do nó foi manipulada. Não é um fenômeno de rede, é a posição da antena. O episódio ilustra o que os modelos precisam distinguir. Uma mudança de regime causada por intervenção física produz uma série que um detector de anomalias marcaria, e só o contexto operacional permite rotulá-la corretamente.
+O episódio dá também a ordem de grandeza de uma intervenção física no nó, o terceiro caso da Subseção~\ref{subsec:ml-motivacao}. A média do RSSI passou de $-36{,}9$~dBm nos primeiros vinte minutos para $-31{,}2$~dBm a partir do trigésimo quarto, uma subida de 5,7~dB. O tamanho é comparável ao dos desvios sintéticos de 5~dB da Subseção~\ref{subsec:ml-res-deteccao}, mas a forma é outra. Aqueles desvios foram degraus, e aqui o nível mudou ao longo de cerca de 14~minutos, em 168 quadros, com desvio padrão de 2,3 e 2,4~dB dentro de cada regime. Um previsor que acompanha o nível do sinal pode absorver uma mudança gradual como essa sem alarmar. O detector não foi executado sobre esta coleta, e o episódio é uma medida do efeito da intervenção no RSSI, não um teste da detecção.
 
 \textbf{SNR saturado.} Nas quatro coletas a faixa do SNR ficou entre 2,25 e 2,50~dB, inclusive nas 8,3 horas da coleta noturna, sem correlação com o RSSI, que nas três primeiras variou mais de 15~dB. Com as placas a poucos metros, o estimador de SNR do transceptor opera saturado, como discutido na Subseção~\ref{subsec:camada_fisica_lora}. Em bancada, o SNR é uma coluna quase constante e não tem valor como variável de entrada. Ele só passa a variar de forma útil em testes de alcance.
 
