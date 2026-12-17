@@ -1,0 +1,34 @@
+\section{Análise de segurança do conjunto}
+\label{sec:analise_conjunto}
+
+Esta seção reúne os resultados das três frentes para responder o que o conjunto protege e o que fica descoberto. Ela parte da camada de segurança da Seção~\ref{sec:resultados_ascon}, do detector da Seção~\ref{sec:resultados_ml} e do enlace da Seção~\ref{sec:resultados_infra}. O Quadro~\ref{qua:cobertura_ataques} relaciona cada ameaça ao que cada camada faz diante dela e à evidência disponível. Nenhum ataque ao enlace de rádio foi executado, e as linhas sem ensaio próprio são conclusões de análise.
+
+\begin{quadro}[!htb]
+\centering
+\caption{Cobertura das ameaças pela camada de segurança e pela previsão do RSSI}
+\label{qua:cobertura_ataques}
+\footnotesize
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.9cm}>{\raggedright\arraybackslash}p{3.5cm}>{\raggedright\arraybackslash}p{3.9cm}>{\raggedright\arraybackslash}p{3.9cm}}
+\hline
+\textbf{Ameaça} & \textbf{Ascon e \textit{gateway}} & \textbf{ARIMA sobre o RSSI} & \textbf{Evidência} \\
+\hline
+Escuta do \textit{payload} & Impede, pela cifragem & Não se aplica & Vetores oficiais do Ascon-128a \\
+Adulteração ou forja sem a chave & Impede, pela \textit{tag} & Não se aplica & 4.907 adulterações rejeitadas em cada placa \\
+Repetição de quadro & Impede, pelo contador & Não se aplica & Ensaio da biblioteca no ESP32-S3 e suíte do \textit{gateway} \\
+Nó clonado em outra posição & Não impede. A chave por nó limita o dano a um nó & Detecta se o RSSI mudar o bastante. Não detecta se o clone igualar o RSSI & Desvios sintéticos \\
+\textit{Wormhole} & Não impede & Detecta só se o RSSI mudar o bastante & Desvios sintéticos \\
+Intervenção física no nó & Não impede & Detecta a mudança brusca. A gradual pode passar & Desvios sintéticos. Na bancada, efeito medido sem executar o detector \\
+\textit{Jamming} reativo & Não impede & Detecta se o RSSI dos quadros recebidos mudar o bastante & Desvios sintéticos \\
+\textit{Jamming} que impede a recepção & Não impede & Não detecta, por falta de quadro & Sem ensaio \\
+Extração da chave do nó & Não impede. A chave fica em claro na memória & Não detecta a extração, só um eventual clone & Inspeção do código \\
+Ataque ao trecho entre \textit{gateway} e \textit{backend} & Fora da camada & Fora do alcance & Sem ensaio \\
+\hline
+\end{tabular}
+\legend{Fonte: elaborado pelos autores.}
+\end{quadro}
+
+As duas camadas se complementaram mais do que se sobrepuseram. O Ascon e o contador barraram o que exige alterar, forjar ou repetir um quadro, e essa cobertura foi ensaiada. A previsão do RSSI atua onde o quadro é autêntico e a origem do sinal é suspeita, e essa cobertura é parcial. Ela depende do tamanho e da rapidez do desvio, foi medida só com desvios sintéticos e gera um alarme, sem bloquear o quadro.
+
+Três lacunas permaneceram nas duas camadas. O \textit{jamming} que impede a recepção não deixa quadro para autenticar nem RSSI para prever. O clone que iguala o RSSI esperado passa pelas duas. O trecho entre o \textit{gateway} e o \textit{backend} usa HTTP em claro, autenticado por um \textit{token}, e não é protegido por nenhuma delas. O Capítulo~\ref{cap:consideracoes} trata dessas lacunas nas perspectivas.
+
+O custo do conjunto foi baixo frente às restrições do \textit{hardware}. No \textit{gateway}, a decifragem levou em média 215~$\mu$s por quadro (Seção~\ref{sec:resultados_infra}), e o detector, medido em separado no mesmo modelo de placa, 0,361~$\mu$s, com 48 bytes de estado e 128 de parâmetros (Seção~\ref{subsec:ml-res-placa}). No nó, a cifragem não usou memória dinâmica (Subseção~\ref{subsec:memoria_tempo}) e não alterou de forma mensurável a energia de transmitir o quadro (Subseção~\ref{subsec:energia_infra}). O detector não foi integrado ao \textit{gateway}, e por isso esses custos foram medidos camada a camada, e não com as duas em operação ao mesmo tempo.
