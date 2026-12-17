@@ -290,6 +290,46 @@ canais, 128 bytes. O \textit{firmware} só com o detector usou 6,6\% da RAM e
 8,8\% da memória \textit{flash} da placa. Nessa conferência o detector rodou
 sozinho, sem o rádio.
 
+\subsection{Ataques ao alcance da detecção}
+\label{subsec:ml-res-cobertura}
+
+Nenhum ataque foi executado neste trabalho. Esta subseção relaciona, por
+análise, a sensibilidade medida com os ataques da
+Seção~\ref{subsec:ml-motivacao}. O ARIMA usado é univariado. Ele observou só o
+RSSI dos quadros que o \textit{gateway} recebeu e comparou cada valor com o
+previsto para o canal.
+
+A detecção alcança o que muda o RSSI de forma brusca. O nó clonado em outra
+posição, o \textit{wormhole} e a intervenção física no nó entram nesse grupo
+quando o sinal chega com nível diferente o bastante do esperado, e o
+\textit{jamming} reativo também, pelo efeito que tem no RSSI dos quadros
+atingidos \cite{ruotsalainen2022jamming}. Com os limiares calibrados, todos os
+desvios de 5~dB que duraram cerca de 1~h foram detectados, mas menos da metade
+dos desvios de 3~dB em um só quadro (Tabela~\ref{tab:ml-deteccao}). O alarme
+aponta o desvio e não a causa, e uma mudança do ambiente pode produzir o mesmo
+alarme que um ataque.
+
+Quatro situações ficam fora do alcance. A primeira é o impostor que ajusta a
+potência de transmissão até igualar o RSSI esperado. A segunda é o
+\textit{jamming} que impede a recepção. Sem quadro recebido não há RSSI para
+comparar, e o detector não mede a falta de quadros. A terceira é o ataque que
+altera outros metadados e preserva o RSSI, como um \textit{wormhole} percebido
+só pelo tempo ou pelo SNR.
+
+A quarta é a mudança gradual, e ela decorre da forma do modelo. Pela
+Equação~\ref{eq:ml-borda}, a previsão se corrige a cada quadro por uma fração
+$\alpha$ do erro. Se o RSSI de um canal varia $b$~dB por quadro, o erro de
+previsão, sem contar o ruído, tende a $b/\alpha$, e não há alarme enquanto esse
+valor fica abaixo do limiar, qualquer que seja a mudança acumulada. Pelo mesmo
+motivo, depois de um degrau que persiste, o modelo assume o novo nível e o
+alarme cessa. Como essa é a conta da suavização exponencial simples, o limite
+se estende aos detectores que comparam o RSSI com a sua média móvel
+exponencial, como o de \citeonline{kidane2026outlier}. Os desvios testados
+foram degraus, e a mudança gradual não foi avaliada.
+
+A Seção~\ref{sec:analise_conjunto} reúne esses limites com os da camada de
+segurança.
+
 \subsection{Requisitos atendidos}
 \label{subsec:ml-res-requisitos}
 
