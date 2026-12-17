@@ -93,9 +93,10 @@ Os requisitos não funcionais da infraestrutura proposta descrevem propriedades 
 
 O Quadro~\ref{qua:rastreabilidade_infra} relaciona cada requisito ao componente que o atende e à forma como foi verificado. Os detalhes de implementação estão no Capítulo~\ref{cap:desenvolvimento}. As evidências vêm das quatro coletas em bancada (23 de agosto, 24 de setembro, 8 de outubro e 12 a 13 de outubro de 2026), das cinco suítes de teste executadas nas placas e dos testes automatizados do \textit{backend}. Dois requisitos estão atendidos apenas em parte e são declarados como tal. O RF-I1 está atendido em parte porque os dados de aplicação são sintéticos, e o RNF-I1, porque o nó não entra em modo de baixo consumo entre os envios. O RF-I6, declarado parcial até outubro, foi exercitado em uma queda real de rede em 13 de outubro.
 
-\begin{quadro}[!htbp]
+% quadro em duas partes, para ficar dentro desta subseção
+\begin{quadro}[!htb]
 \centering
-\caption{Rastreabilidade dos requisitos da infraestrutura}
+\caption[Rastreabilidade dos requisitos da infraestrutura]{Rastreabilidade dos requisitos da infraestrutura (continua)}
 \label{qua:rastreabilidade_infra}
 \footnotesize
 \begin{tabular}{lp{5,2cm}p{8cm}}
@@ -120,6 +121,18 @@ RNF-I3 & Dois núcleos com fila de espera zero & 0 perdas em 6.007 quadros com a
 RNF-I4 & Contrato único compartilhado pelos dois \textit{firmwares} & Compilação; testes \\
 RNF-I5 & Armazenamento temporário e espera exponencial de 1 a 30 s & Queda de 13/10: \textit{gateway} seguiu recebendo e tentando reenviar por 5 h \\
 RNF-I6 & 12 campos mais identificadores de \textit{gateway}, sessão e instante UTC & Conferência serial contra banco \\
+\hline
+\end{tabular}
+\end{quadro}
+\newpage
+\begin{quadro}[!htb]
+\centering
+\contcaption{Rastreabilidade dos requisitos da infraestrutura (conclusão)}
+\footnotesize
+\begin{tabular}{lp{5,2cm}p{8cm}}
+\hline
+\textbf{Req.} & \textbf{Onde é atendido} & \textbf{Como foi verificado} \\
+\hline
 RNF-I7 & Dois caminhos de cifra, selecionados em tempo de compilação & AES-GCM no ar em 24/09; Ascon-128a no ar desde 08/10 \\
 RNF-I8 & Mesmos campos das variáveis candidatas dos modelos & Análise das coletas \\
 RNF-I9 & Quadro de 26 bytes; verificação em tempo de compilação & Compilação \\
